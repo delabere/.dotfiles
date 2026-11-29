@@ -52,7 +52,7 @@
   {%- set hm = t.strftime('%H:%M') -%}
   {%- set night = smart and not peak and (hm >= '23:30' or hm < '05:30') -%}
   {%- set p = namespace(on=false) -%}
-  {%- for x in planned -%}{%- if as_datetime(x.start | string) <= t < as_datetime(x.end | string) and not (peak and smart and (hm >= '23:30' or hm < '05:30') and as_datetime(x.start | string) > now()) -%}{%- set p.on = true -%}{%- endif -%}{%- endfor -%}
+  {%- for x in planned -%}{%- if as_datetime(x.start | string) <= t < as_datetime(x.end | string) and not (peak and smart and (hm >= '23:30' or hm < '05:30') and t > start) -%}{%- set p.on = true -%}{%- endif -%}{%- endfor -%}
   {%- set day = smart and not p.on and not night and ((peak and '05:30' <= hm < '12:00') or ((hm in cr.h) if warm else (12 <= t.hour < 21))) and ns.allow > 0 -%}
   {%- if margin_deadline is not none and t < margin_deadline and not p.on and not night -%}{%- set ns.free = ns.free + 0.5 -%}{%- set ns.free_idx = ns.free_idx + [i] -%}{%- endif -%}
   {%- if p.on and not night -%}{%- set ns.allow = ns.allow - 0.5 -%}{%- endif -%}
@@ -73,7 +73,7 @@
   {%- set hm = t.strftime('%H:%M') -%}
   {%- set night = smart and not peak and (hm >= '23:30' or hm < '05:30') -%}
   {%- set p = namespace(on=false) -%}
-  {%- for x in planned -%}{%- if as_datetime(x.start | string) <= t < as_datetime(x.end | string) and not (peak and smart and (hm >= '23:30' or hm < '05:30') and as_datetime(x.start | string) > now()) -%}{%- set p.on = true -%}{%- endif -%}{%- endfor -%}
+  {%- for x in planned -%}{%- if as_datetime(x.start | string) <= t < as_datetime(x.end | string) and not (peak and smart and (hm >= '23:30' or hm < '05:30') and t > start) -%}{%- set p.on = true -%}{%- endif -%}{%- endfor -%}
   {%- set day = smart and not p.on and not night and ((peak and '05:30' <= hm < '12:00') or ((hm in cr.h) if warm else (12 <= t.hour < 21))) and a.allow > 0 -%}
   {%- if (p.on and not night) or day -%}{%- set a.allow = a.allow - 0.5 -%}{%- endif -%}
   {%- set charging = (p.on or night or day or i in bump_idx or manual_boost) and a.v < goal -%}
