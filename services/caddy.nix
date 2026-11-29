@@ -53,6 +53,18 @@
     virtualHosts."ha.delabere.com".extraConfig = ''
       reverse_proxy 127.0.0.1:8123
     '';
+    # The wand hub (~/src/wand, deployed with `wand deploy`): only the
+    # WandLink WebSocket and the health check are public; devices
+    # authenticate with their own tokens.
+    virtualHosts."wand.delabere.com".extraConfig = ''
+      @public path /v1/link /healthz
+      handle @public {
+        reverse_proxy 127.0.0.1:3040
+      }
+      handle {
+        respond 404
+      }
+    '';
     virtualHosts."brain.degu-vega.ts.net".extraConfig = ''
       # btop (ttyd) over HTTPS: *.ts.net is HSTS-preloaded, so the raw
       # http :7681 link can't work in browsers. ttyd is bound to tailscale0

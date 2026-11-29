@@ -80,6 +80,35 @@ in
     owner = config.services.hermes-agent.user;
   };
 
+  # The wand's speech-to-text: Hermes's dashboard serves /api/audio/transcribe,
+  # which runs the same Whisper setup (`stt` below) as Telegram voice notes.
+  # Loopback only and never proxied; wand-hub authenticates with this fixed
+  # session token (also in the wand repo's hub-env.age).
+  age.secrets.wand-dashboard-token = {
+    file = ./../secrets/wand-dashboard-token.age;
+    owner = config.services.hermes-agent.user;
+  };
+  systemd.services.hermes-dashboard = {
+    description = "Hermes dashboard (wand speech-to-text), loopback only";
+    after = [ "hermes-agent.service" ];
+    wantedBy = [ "multi-user.target" ];
+    inherit (config.systemd.services.hermes-agent) path;
+    # Hermes's own environment (HERMES_HOME, HOME, TZDIR…); PATH comes from `path`.
+    environment = builtins.removeAttrs config.systemd.services.hermes-agent.environment [ "PATH" ] // {
+      HERMES_DASHBOARD_SESSION_TOKEN = "file:${config.age.secrets.wand-dashboard-token.path}";
+    };
+    serviceConfig = {
+      User = config.services.hermes-agent.user;
+      Group = config.services.hermes-agent.group;
+      WorkingDirectory = "/var/lib/hermes";
+      ExecStart = "${config.services.hermes-agent.package}/bin/hermes dashboard --host 127.0.0.1 --port 9119 --skip-build --no-open";
+      Restart = "always";
+      RestartSec = 5;
+      ProtectSystem = "strict";
+      ReadWritePaths = [ "/var/lib/hermes" ];
+    };
+  };
+
   # Bundled skills are copied out of the Nix store read-only, so the agent's
   # self-improvement (skill_manage patching a bundled skill) fails with EACCES.
   # Make the copies writable before each start; personal/ (root-owned, from
@@ -104,6 +133,11 @@ in
     # Where cron results and cross-platform messages go: Jack's DM with the
     # bot. (`/sethome` writes this to .env, which activation rewrites.)
     environment.TELEGRAM_HOME_CHANNEL = "6212723587";
+    # The wand (~/src/wand) talks to Brian through the API server, on loopback
+    # only; wand-hub is its one client. API_SERVER_KEY is in hermes-env.age
+    # (and the wand repo's hub-env.age).
+    environment.API_SERVER_HOST = "127.0.0.1";
+    environment.API_SERVER_PORT = "8642";
 
     # SOUL.md plus every file under ./hermes/skills/ (installed as
     # skills/personal/...), so a new skill is just a new folder there. Changes

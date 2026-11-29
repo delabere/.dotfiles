@@ -13,4 +13,6 @@ in
   "rclone-conf.age".publicKeys = [ brain-delabere brain-system mac-delabere ];
   # editable from the Mac too: `agenix -e hermes-env.age`
   "hermes-env.age".publicKeys = [ brain-delabere brain-system mac-delabere ];
+  # the Hermes dashboard's fixed session token, for the wand hub (~/src/wand)
+  "wand-dashboard-token.age".publicKeys = [ brain-delabere brain-system mac-delabere ];
 }
