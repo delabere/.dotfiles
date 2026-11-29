@@ -5,3 +5,4 @@ smart_car_charge_mode:
   options:
     - Warmest house
     - Fastest charge
+    - Peak stealing only

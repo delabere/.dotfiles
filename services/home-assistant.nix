@@ -218,6 +218,7 @@ in
       input_text = "!include nix/input_text.yaml";
       input_datetime = "!include nix/input_datetime.yaml";
       input_select = "!include nix/input_select.yaml";
+      input_number = "!include nix/input_number.yaml";
       "template helpers" = "!include nix/templates.yaml";
       # The forecast sensor carries a ~100-point trajectory that changes every 5 min; only its
       # current value matters, so keep it out of the history database.

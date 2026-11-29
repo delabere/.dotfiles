@@ -1,0 +1,10 @@
+# Managed in the dotfiles repo (services/home-assistant/config). Edit here, then build-brain.
+# Octopus charge target to put back after Peak stealing only holds it down overnight.
+smart_car_charge_normal_target:
+  name: Smart car charge normal target
+  icon: mdi:battery-charging-80
+  min: 5
+  max: 100
+  step: 1
+  unit_of_measurement: "%"
+  mode: box

@@ -691,7 +691,7 @@ views:
         {%- macro w(iso) -%}{%- if iso -%}{%- set t = as_datetime(iso) | as_local -%}{{ t.strftime('%a %H:%M') if t.date() != now().date() else 'today ' ~ t.strftime('%H:%M') }}{%- else -%}not within 3 days{%- endif -%}{%- endmacro %}
         {%- if is_state('input_boolean.smart_car_charge','on') %}
         | With Smart car charge ({{ states('input_select.smart_car_charge_mode') | lower }}), {{ goal | int }}% by | **≈{{ w(f.get('expected_ready')) }}** · guaranteed {{ w(f.get('guaranteed_ready')) }} |
-        {%- if is_state('input_select.smart_car_charge_mode','Warmest house') %}
+        {%- if not is_state('input_select.smart_car_charge_mode','Fastest charge') %}
         | Cheap hours aimed at (coldest) | {{ state_attr('sensor.car_charge_cold_hours','summary') or '…' }} |
         {%- endif %}
         {%- endif %}
