@@ -66,6 +66,9 @@ let
     # Hermes: memory, skills, cron jobs, OAuth tokens (Google, Notion,
     # Todoist); its state.db comes from the consistent copy in prepareDir
     "/var/lib/hermes"
+    # Wand hub (~/src/wand): everything said to the wand, Brian's replies,
+    # pictures, and the recordings themselves
+    "/home/delabere/.local/state/wand-hub"
   ];
 in
 {

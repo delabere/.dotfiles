@@ -54,10 +54,10 @@
       reverse_proxy 127.0.0.1:8123
     '';
     # The wand hub (~/src/wand, deployed with `wand deploy`): only the
-    # WandLink WebSocket and the health check are public; devices
-    # authenticate with their own tokens.
+    # WandLink WebSocket, pictures in replies and the health check are
+    # public; devices authenticate with their own tokens.
     virtualHosts."wand.delabere.com".extraConfig = ''
-      @public path /v1/link /healthz
+      @public path /v1/link /v1/media/* /healthz
       handle @public {
         reverse_proxy 127.0.0.1:3040
       }
