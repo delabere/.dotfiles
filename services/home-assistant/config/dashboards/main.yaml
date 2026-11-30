@@ -1238,28 +1238,9 @@ views:
           const pts=[]; const d=new Date(start); d.setHours(0,0,0,0); d.setDate(d.getDate()-1);
           for(; d.getTime()<end.getTime(); d.setDate(d.getDate()+1)){
             const a=new Date(d); a.setHours(23,30,0,0); const b=new Date(d); b.setDate(b.getDate()+1); b.setHours(5,30,0,0);
-            pts.push([a.getTime(),-4],[a.getTime(),20],[b.getTime(),20],[b.getTime(),-4]);
+            pts.push([a.getTime(),0],[a.getTime(),20],[b.getTime(),20],[b.getTime(),0]);
           }
           return pts.filter(p=>p[0]>=start.getTime()-864e5);
-        show:
-          in_header: false
-          legend_value: false
-      - entity: binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching
-        name: Octopus slot
-        type: area
-        curve: stepline
-        color: '#2fc4c4'
-        opacity: 0.9
-        stroke_width: 0
-        yaxis_id: hours
-        data_generator: |-
-          const D='binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching';
-          const S=start.getTime(), E=Math.min(end.getTime(), Date.now());
-          const hist=(await hass.callWS({type:'history/history_during_period',start_time:start.toISOString(),end_time:new Date(E).toISOString(),entity_ids:[D],minimal_response:true,no_attributes:true,significant_changes_only:false}))[D]||[];
-          const pts=[[S,-4]];
-          for(const x of hist){ const t=(x.lu??x.lc)*1000; pts.push([t, x.s==='on'?-1.2:-4]); }
-          pts.push([E, pts[pts.length-1][1]], [E,-4]);
-          return pts;
         show:
           in_header: false
           legend_value: false
@@ -1275,13 +1256,32 @@ views:
           // Battery going up = the car really took power (each rise marks up to 30 min before it)
           const B='sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge';
           const hist=(await hass.callWS({type:'history/history_during_period',start_time:start.toISOString(),end_time:new Date().toISOString(),entity_ids:[B],minimal_response:true,no_attributes:true,significant_changes_only:false}))[B]||[];
-          const pts=[[start.getTime(),-4]]; let prev=null;
+          const pts=[[start.getTime(),0]]; let prev=null;
           for(const x of hist){ const t=(x.lu??x.lc)*1000, v=parseFloat(x.s);
             if(isNaN(v)) continue;
-            if(prev && v>prev.v+0.05){ const a=Math.max(prev.t, t-18e5); pts.push([a,-2.6],[t,-4]); }
+            if(prev && v>prev.v+0.05){ const a=Math.max(prev.t, t-18e5); pts.push([a,-2.6],[t,0]); }
             prev={t,v};
           }
-          pts.push([Date.now(),-4]);
+          pts.push([Date.now(),0]);
+          return pts;
+        show:
+          in_header: false
+          legend_value: false
+      - entity: binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching
+        name: Octopus slot
+        type: area
+        curve: stepline
+        color: '#2fc4c4'
+        opacity: 0.9
+        stroke_width: 0
+        yaxis_id: hours
+        data_generator: |-
+          const D='binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching';
+          const S=start.getTime(), E=Math.min(end.getTime(), Date.now());
+          const hist=(await hass.callWS({type:'history/history_during_period',start_time:start.toISOString(),end_time:new Date(E).toISOString(),entity_ids:[D],minimal_response:true,no_attributes:true,significant_changes_only:false}))[D]||[];
+          const pts=[[S,0]];
+          for(const x of hist){ const t=(x.lu??x.lc)*1000; pts.push([t, x.s==='on'?-1.2:0]); }
+          pts.push([E, pts[pts.length-1][1]], [E,0]);
           return pts;
         show:
           in_header: false
@@ -1308,7 +1308,7 @@ views:
             const d=new Date(t), hm=d.getHours()*60+d.getMinutes();
             if(hm===720) used=0;
             const night = hm>=1410 || hm<330;
-            if(!night && on.some(r=>r[0]<t+18e5 && r[1]>t)) used+=0.5;
+            if(!night && on.some(r=>r[0]<t+18e5-3e5 && r[1]>t+3e5)) used+=0.5;  // >5 min of slot in the half-hour
             if(t>=S) pts.push([t,used]);
           }
           pts.push([NOW,used]);
