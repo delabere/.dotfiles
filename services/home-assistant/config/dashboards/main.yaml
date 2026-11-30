@@ -1139,19 +1139,37 @@ views:
       span:
         end: hour
         offset: +12h
+    - type: markdown
+      content: |-
+        **Is the allowance count right?** Octopus allows 6 h of smart charging a day (noon to noon). Two counts are drawn below:
+        - **Ours** (green): Octopus slots *outside* 23:30–05:30 only. Smart car charge uses this one.
+        - **Integration** (orange, dashed): what the Octopus integration reports. It counts every slot, night ones included, even when the car takes nothing.
+
+        **What to look for**, on a day the car is plugged in overnight and still needs charge:
+        - Octopus keeps booking daytime slots (teal lane) after orange passes 6 h → **ours is right**.
+        - Daytime slots dry up while green is under 6 h and orange is at 6 h or more → **night slots count too**, and we should go back to the integration's count.
+      grid_options:
+        columns: full
     - type: custom:apexcharts-card
       header:
         show: true
         title: Cheap charging allowance
         show_states: true
         colorize_states: false
-      graph_span: 48h
+      graph_span: 96h
       update_interval: 5min
+      span:
+        end: hour
+      now:
+        show: true
+        label: now
+        color: '#9aa0a6'
       apex_config:
         chart:
-          height: 200
+          height: 320
         legend:
-          show: false
+          show: true
+          position: bottom
         tooltip:
           x:
             format: ddd HH:mm
@@ -1165,54 +1183,150 @@ views:
         annotations:
           yaxis:
           - y: 6
-            borderColor: '#3fcf86'
+            borderColor: '#9aa0a6'
             strokeDashArray: 5
             label:
-              text: full allowance (6 h)
+              text: 6 h allowance
               position: left
               textAnchor: start
               offsetX: 4
               borderWidth: 0
               style:
                 background: transparent
-                color: '#3fcf86'
+                color: '#9aa0a6'
       yaxis:
-      - min: 0
-        max: 8
+      - id: hours
+        min: -4
+        max: 20
         decimals: 1
         apex_config:
-          tickAmount: 4
+          tickAmount: 6
+          labels:
+            formatter: EVAL:function(v){return v<0?'':Math.round(v)+' h'}
       series:
       - entity: sensor.cheap_charging_left
-        name: Left
-        type: line
-        curve: stepline
+        name: Left (ours)
         color: '#3fcf86'
-        stroke_width: 0
+        yaxis_id: hours
         show:
           in_header: true
           in_chart: false
-          legend_value: false
-      - entity: sensor.cheap_charging_left
-        name: Left
+      - entity: sensor.cheap_charging_used
+        name: Used (ours)
+        color: '#3fcf86'
+        yaxis_id: hours
+        show:
+          in_header: true
+          in_chart: false
+      - entity: sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours
+        name: Used (integration)
+        color: '#ffb020'
+        yaxis_id: hours
+        show:
+          in_header: true
+          in_chart: false
+      - entity: binary_sensor.octopus_energy_electricity_23j0307021_1200041244369_off_peak
+        name: 23:30–05:30
         type: area
         curve: stepline
-        color: '#3fcf86'
-        opacity: 0.3
-        stroke_width: 2
-        extend_to: now
+        color: '#9aa0a6'
+        opacity: 0.12
+        stroke_width: 0
+        yaxis_id: hours
+        data_generator: |-
+          // Night home window, shaded full height
+          const pts=[]; const d=new Date(start); d.setHours(0,0,0,0); d.setDate(d.getDate()-1);
+          for(; d.getTime()<end.getTime(); d.setDate(d.getDate()+1)){
+            const a=new Date(d); a.setHours(23,30,0,0); const b=new Date(d); b.setDate(b.getDate()+1); b.setHours(5,30,0,0);
+            pts.push([a.getTime(),-4],[a.getTime(),20],[b.getTime(),20],[b.getTime(),-4]);
+          }
+          return pts.filter(p=>p[0]>=start.getTime()-864e5);
         show:
           in_header: false
           legend_value: false
-      - entity: sensor.cheap_charging_used
-        name: Used
-        type: line
+      - entity: binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching
+        name: Octopus slot
+        type: area
         curve: stepline
         color: '#2fc4c4'
+        opacity: 0.9
         stroke_width: 0
+        yaxis_id: hours
+        data_generator: |-
+          const D='binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching';
+          const S=start.getTime(), E=Math.min(end.getTime(), Date.now());
+          const hist=(await hass.callWS({type:'history/history_during_period',start_time:start.toISOString(),end_time:new Date(E).toISOString(),entity_ids:[D],minimal_response:true,no_attributes:true,significant_changes_only:false}))[D]||[];
+          const pts=[[S,-4]];
+          for(const x of hist){ const t=(x.lu??x.lc)*1000; pts.push([t, x.s==='on'?-1.2:-4]); }
+          pts.push([E, pts[pts.length-1][1]], [E,-4]);
+          return pts;
         show:
-          in_header: true
-          in_chart: false
+          in_header: false
+          legend_value: false
+      - entity: sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge
+        name: Car charging
+        type: area
+        curve: stepline
+        color: '#b07cff'
+        opacity: 0.9
+        stroke_width: 0
+        yaxis_id: hours
+        data_generator: |-
+          // Battery going up = the car really took power (each rise marks up to 30 min before it)
+          const B='sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge';
+          const hist=(await hass.callWS({type:'history/history_during_period',start_time:start.toISOString(),end_time:new Date().toISOString(),entity_ids:[B],minimal_response:true,no_attributes:true,significant_changes_only:false}))[B]||[];
+          const pts=[[start.getTime(),-4]]; let prev=null;
+          for(const x of hist){ const t=(x.lu??x.lc)*1000, v=parseFloat(x.s);
+            if(isNaN(v)) continue;
+            if(prev && v>prev.v+0.05){ const a=Math.max(prev.t, t-18e5); pts.push([a,-2.6],[t,-4]); }
+            prev={t,v};
+          }
+          pts.push([Date.now(),-4]);
+          return pts;
+        show:
+          in_header: false
+          legend_value: false
+      - entity: binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching
+        name: Used (ours)
+        type: line
+        curve: stepline
+        color: '#3fcf86'
+        stroke_width: 3
+        yaxis_id: hours
+        data_generator: |-
+          // Rebuilt from the Octopus slot history: half-hours with a slot outside 23:30-05:30, reset at noon
+          const D='binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching';
+          const S=start.getTime(), NOW=Date.now();
+          const pre=new Date(S-864e5);
+          const hist=(await hass.callWS({type:'history/history_during_period',start_time:pre.toISOString(),end_time:new Date(NOW).toISOString(),entity_ids:[D],minimal_response:true,no_attributes:true,significant_changes_only:false}))[D]||[];
+          const on=[]; let a=null;
+          for(const x of hist){ const t=(x.lu??x.lc)*1000; if(x.s==='on'&&a===null) a=t; if(x.s!=='on'&&a!==null){ on.push([a,t]); a=null; } }
+          if(a!==null) on.push([a,NOW]);
+          const h0=new Date(pre); h0.setMinutes(h0.getMinutes()<30?0:30,0,0);
+          const pts=[]; let used=0;
+          for(let t=h0.getTime(); t<=NOW; t+=18e5){
+            const d=new Date(t), hm=d.getHours()*60+d.getMinutes();
+            if(hm===720) used=0;
+            const night = hm>=1410 || hm<330;
+            if(!night && on.some(r=>r[0]<t+18e5 && r[1]>t)) used+=0.5;
+            if(t>=S) pts.push([t,used]);
+          }
+          pts.push([NOW,used]);
+          return pts;
+        show:
+          in_header: false
+          legend_value: false
+      - entity: sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours
+        name: Used (integration)
+        type: line
+        curve: stepline
+        color: '#ffb020'
+        stroke_width: 2
+        stroke_dash: 5
+        yaxis_id: hours
+        extend_to: now
+        show:
+          in_header: false
           legend_value: false
       grid_options:
         columns: full
