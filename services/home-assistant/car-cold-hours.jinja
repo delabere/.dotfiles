@@ -2,7 +2,7 @@
     rest of the 6 h cheap-charging allowance in. When Octopus charges the car the whole house is on
     the cheap rate, so putting those hours where it's coldest helps the underfloor heating most.
     Needs `fc` = weather.get_forecasts response. Sets c.runs = [[start_iso, end_iso], ...]. -#}
-{%- set CAP = 'sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours' -%}
+{%- set CAP = 'sensor.cheap_charging_used' -%}
 {%- set nowt = now() -%}
 {%- set before_reset = nowt.hour < 12 -%}
 {%- set left = 6 if before_reset else ([6 - (states(CAP) | float(0)), 0] | max) -%}

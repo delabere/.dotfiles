@@ -359,7 +359,7 @@
     slot running) it bump-charges and stops when the window ends or the target is reached. Every action is appended to /data/.state/home-assistant/logs/car-charge-log.csv.'
   triggers:
   - trigger: state
-    entity_id: sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours
+    entity_id: sensor.cheap_charging_used
     id: cap_change
   - trigger: time_pattern
     minutes: 0
@@ -413,7 +413,7 @@
         target:
           entity_id: notify.car_charge_log
         data:
-          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},allowance reset,{{ trigger.from_state.state }}h -> {{ trigger.to_state.state }}h,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},allowance reset,{{ trigger.from_state.state }}h -> {{ trigger.to_state.state }}h,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
       - condition: template
         value_template: '{{ enabled and plugged and needs_charge and day_phase and cap_used < daily_cap }}'
       - variables:
@@ -438,13 +438,13 @@
             target:
               entity_id: notify.car_charge_log
             data:
-              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
           else:
           - action: notify.send_message
             target:
               entity_id: notify.car_charge_log
             data:
-              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - retrying in 2 min,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - retrying in 2 min,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
           - delay:
               minutes: 2
           - action: select.select_option
@@ -463,13 +463,13 @@
               target:
                 entity_id: notify.car_charge_log
               data:
-                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }} (retry),{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }} (retry),{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
             else:
             - action: notify.send_message
               target:
                 entity_id: notify.car_charge_log
               data:
-                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - will try again next hour,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - will try again next hour,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
     - conditions:
       - condition: trigger
         id: roll
@@ -498,13 +498,13 @@
             target:
               entity_id: notify.car_charge_log
             data:
-              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
           else:
           - action: notify.send_message
             target:
               entity_id: notify.car_charge_log
             data:
-              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - retrying in 2 min,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - retrying in 2 min,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
           - delay:
               minutes: 2
           - action: select.select_option
@@ -523,13 +523,13 @@
               target:
                 entity_id: notify.car_charge_log
               data:
-                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }} (retry),{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }} (retry),{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
             else:
             - action: notify.send_message
               target:
                 entity_id: notify.car_charge_log
               data:
-                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - will try again next hour,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - will try again next hour,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
     - conditions:
       - condition: trigger
         id: restore
@@ -551,7 +551,7 @@
           target:
             entity_id: notify.car_charge_log
           data:
-            message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by restored,{{ normal_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+            message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by restored,{{ normal_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
     - conditions:
       - condition: trigger
         id: bump_window
@@ -570,7 +570,7 @@
         target:
           entity_id: notify.car_charge_log
         data:
-          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},bump on,{{ ''started'' if is_state(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'', ''on'') else ''did not start'' }} in nightly off-peak window,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},bump on,{{ ''started'' if is_state(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'', ''on'') else ''did not start'' }} in nightly off-peak window,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
     - conditions:
       - condition: trigger
         id: bump_off
@@ -594,7 +594,7 @@
         target:
           entity_id: notify.car_charge_log
         data:
-          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},bump off,{{ ''target reached'' if not needs_charge else ''nightly off-peak window ended'' }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},bump off,{{ ''target reached'' if not needs_charge else ''nightly off-peak window ended'' }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
     - conditions:
       - condition: trigger
         id: enabled
@@ -608,7 +608,7 @@
         target:
           entity_id: notify.car_charge_log
         data:
-          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},switched on,normal ready-by saved,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},switched on,normal ready-by saved,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
       - condition: template
         value_template: '{{ enabled and plugged and needs_charge and day_phase and cap_used < daily_cap }}'
       - variables:
@@ -633,13 +633,13 @@
             target:
               entity_id: notify.car_charge_log
             data:
-              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
           else:
           - action: notify.send_message
             target:
               entity_id: notify.car_charge_log
             data:
-              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - retrying in 2 min,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+              message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - retrying in 2 min,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
           - delay:
               minutes: 2
           - action: select.select_option
@@ -658,13 +658,13 @@
               target:
                 entity_id: notify.car_charge_log
               data:
-                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }} (retry),{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by moved,{{ new_rb }} (retry),{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
             else:
             - action: notify.send_message
               target:
                 entity_id: notify.car_charge_log
               data:
-                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - will try again next hour,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+                message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},ready-by move failed,{{ new_rb }} - will try again next hour,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
     - conditions:
       - condition: trigger
         id: disabled
@@ -691,7 +691,7 @@
         target:
           entity_id: notify.car_charge_log
         data:
-          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},switched off,ready-by restored to {{ normal_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},switched off,ready-by restored to {{ normal_rb }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
       - if:
         - condition: template
           value_template: '{{ held }}'
@@ -708,7 +708,7 @@
           target:
             entity_id: notify.car_charge_log
           data:
-            message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},target released,back to {{ normal_target | int }}%,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+            message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},target released,back to {{ normal_target | int }}%,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
     - conditions:
       - condition: trigger
         id: release
@@ -727,7 +727,7 @@
         target:
           entity_id: notify.car_charge_log
         data:
-          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},target released,back to {{ normal_target | int }}%,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},target released,back to {{ normal_target | int }}%,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
     - conditions:
       - condition: trigger
         id: hold
@@ -755,7 +755,7 @@
           target:
             entity_id: notify.car_charge_log
           data:
-            message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},overnight hold,target held at battery level so nothing charges 23:30-05:30,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+            message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},overnight hold,target held at battery level so nothing charges 23:30-05:30,{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
   variables:
     mode: '{{ states(''input_select.smart_car_charge_mode'') }}'
     peak: '{{ mode == ''Peak stealing only'' }}'
@@ -770,7 +770,7 @@
     enabled: '{{ is_state(''input_boolean.smart_car_charge'',''on'') }}'
     plugged: '{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') in [''SMART_CONTROL_IN_PROGRESS'',''SMART_CONTROL_CAPABLE'',''BOOSTING''] }}'
     needs_charge: '{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') | float(100) < states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') | float(80) }}'
-    cap_used: '{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') | float(0) }}'
+    cap_used: '{{ states(''sensor.cheap_charging_used'') | float(0) }}'
     day_phase: '{{ (''05:30'' <= now().strftime(''%H:%M'') and now().hour <= 22) if peak else (day_start_hour <= now().hour <= (last_roll_hour if mode == ''Fastest charge'' else 22)) }}'
     normal_rb: '{{ states(''input_text.smart_car_charge_normal_ready_by'') if states(''input_text.smart_car_charge_normal_ready_by'') | regex_match(''^[0-2][0-9]:[03]0$'') else ''10:00'' }}'
     off_peak: '{{ is_state(''binary_sensor.octopus_energy_electricity_23j0307021_1200041244369_off_peak'',''on'') }}'
@@ -823,7 +823,7 @@
         target:
           entity_id: notify.car_charge_log
         data:
-          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},deadline bump on,short {{ f.short_hours }}h for {{ as_datetime(f.deadline).strftime(''%a %H:%M'') }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},deadline bump on,short {{ f.short_hours }}h for {{ as_datetime(f.deadline).strftime(''%a %H:%M'') }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
       - action: notify.mobile_app_pixel_10_pro
         data:
           title: Bump charging for your deadline
@@ -848,7 +848,7 @@
         target:
           entity_id: notify.car_charge_log
         data:
-          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},deadline bump off,{{ ''back on track'' if f.get(''on_track'') else ''deadline passed or cleared'' }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
+          message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},deadline bump off,{{ ''back on track'' if f.get(''on_track'') else ''deadline passed or cleared'' }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
   variables:
     f: '{{ state_attr(''sensor.car_charge_forecast'',''forecast'') or {} }}'
     bump_now: '{{ f.get(''bump_now'', false) }}'

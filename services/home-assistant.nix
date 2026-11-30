@@ -76,7 +76,7 @@ in
               trigger = "state";
               entity_id = [
                 "sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge"
-                "sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours"
+                "sensor.cheap_charging_used"
                 "binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching"
                 "number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target"
                 "input_boolean.smart_car_charge"

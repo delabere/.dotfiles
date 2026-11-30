@@ -15,9 +15,32 @@
     state: '{{ (states(''sensor.octopus_energy_electricity_23j0307021_1200041244369_next_rate'')|float(0)*100)|round(1) }}'
     unit_of_measurement: p/kWh
     state_class: measurement
+  # Octopus's real 6 h smart-charging allowance (noon to noon) only counts dispatched half-hours
+  # OUTSIDE the 23:30-05:30 home off-peak window; the integration's Charge Cap Hours counts every
+  # started dispatch, night ones and ones where the car took nothing (it hit 17.5 h on 29 Nov while
+  # billing showed exactly 6 h outside the window). Each half-hour counts as soon as it starts.
+  - name: Cheap charging used
+    unique_id: cheap_charging_used
+    state: |-
+      {%- set n = now() -%}
+      {%- set p0 = n.replace(hour=12, minute=0, second=0, microsecond=0) -%}
+      {%- if n < p0 -%}{%- set p0 = p0 - timedelta(days=1) -%}{%- endif -%}
+      {%- set c = namespace(h=[]) -%}
+      {%- for d in state_attr('binary_sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_dispatching', 'started_dispatches') or [] -%}
+        {%- set s = (as_datetime(d.start) if d.start is string else d.start) | as_local -%}
+        {%- set e = (as_datetime(d.end) if d.end is string else d.end) | as_local -%}
+        {%- set s = s.replace(minute=(0 if s.minute < 30 else 30), second=0, microsecond=0) -%}
+        {%- for k in range(0, ((e - s).total_seconds() / 1800) | round(0, 'ceil') | int) -%}
+          {%- set t = s + timedelta(minutes=30 * k) -%}{%- set hm = t.strftime('%H:%M') -%}
+          {%- if p0 <= t <= n and '05:30' <= hm < '23:30' and t.isoformat() not in c.h -%}{%- set c.h = c.h + [t.isoformat()] -%}{%- endif -%}
+        {%- endfor -%}
+      {%- endfor -%}
+      {{ (c.h | count) / 2 }}
+    unit_of_measurement: h
+    state_class: measurement
   - name: Cheap charging left
     unique_id: cheap_charging_left
-    state: '{{ ([6 - (states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours'') | float(0)), 0] | max) | round(1) }}'
+    state: '{{ ([6 - (states(''sensor.cheap_charging_used'') | float(0)), 0] | max) | round(1) }}'
     unit_of_measurement: h
     state_class: measurement
   - name: Car status

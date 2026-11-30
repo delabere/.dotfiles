@@ -16,7 +16,7 @@
 {%- set D = 'binary_sensor.' ~ I ~ 'intelligent_dispatching' -%}
 {%- set soc0 = states('sensor.' ~ I ~ 'intelligent_state_of_charge') | float(0) -%}
 {%- set goal = states('number.' ~ I ~ 'intelligent_charge_target') | float(80) -%}
-{%- set used = states('sensor.' ~ I ~ 'intelligent_charge_cap_hours') | float(0) -%}
+{%- set used = states('sensor.cheap_charging_used') | float(0) -%}
 {%- set smart = is_state('input_boolean.smart_car_charge', 'on') -%}
 {%- set warm = not is_state('input_select.smart_car_charge_mode', 'Fastest charge') -%}
 {%- set peak = is_state('input_select.smart_car_charge_mode', 'Peak stealing only') -%}

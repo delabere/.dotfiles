@@ -1193,7 +1193,7 @@ views:
           in_header: true
           in_chart: false
           legend_value: false
-      - entity: sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours
+      - entity: sensor.cheap_charging_left
         name: Left
         type: area
         curve: stepline
@@ -1201,11 +1201,10 @@ views:
         opacity: 0.3
         stroke_width: 2
         extend_to: now
-        transform: return Math.max(0, 6 - parseFloat(x));
         show:
           in_header: false
           legend_value: false
-      - entity: sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_cap_hours
+      - entity: sensor.cheap_charging_used
         name: Used
         type: line
         curve: stepline
