@@ -1,5 +1,32 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
+  # TRMNL battery via Terminus needs a Terminus login for HA, kept in agenix.
+  # Until secrets/terminus-ha-login.age exists (and is git-added: flakes only
+  # see tracked files), the secret, the script and the command_line sensor are
+  # all left out, so the system still builds and the photo frame half works.
+  hasTerminusLogin = builtins.pathExists ./../secrets/terminus-ha-login.age;
+
+  # Logs in to Terminus and prints {"devices":[...]} for HA. Drops each
+  # device's api_key. The bearer token goes to curl on stdin, not argv, so it
+  # doesn't show in `ps`. Only referenced when hasTerminusLogin.
+  terminusDevices = pkgs.writeShellApplication {
+    name = "terminus-devices";
+    runtimeInputs = [ pkgs.curl pkgs.jq ];
+    text = ''
+      base=http://127.0.0.1:2300
+      token=$(curl -fsS -m 15 -X POST "$base/login" \
+        -H 'Content-Type: application/json' \
+        --data @${config.age.secrets.terminus-ha-login.path} \
+        | jq -er .access_token)
+      printf 'Authorization: Bearer %s\n' "$token" \
+      | curl -fsS -m 15 "$base/api/devices" \
+          -H 'Content-Type: application/json' -H @- \
+      | jq -c '{devices: [.data[] | {id, label,
+          battery_voltage: (.battery_voltage // .battery // 0),
+          battery_charge: (.battery_charge // 0),
+          charging, wifi_signal, refresh_rate, synced_at}]}'
+    '';
+  };
   houseCalc = builtins.readFile ./home-assistant/house-car-slot-saving.calc.jinja;
   ufhCalc = builtins.readFile ./home-assistant/ufh-preheat-saving.calc.jinja;
   prevOr0 = "(this.state | float(0) if this.state not in ['unknown', 'unavailable'] else 0)";
@@ -226,6 +253,34 @@ in
       # Ookla's official CLI. HA's speedtestdotnet integration (speedtest-cli) read under half the
       # real speed (113 vs 273 Mbit/s side by side) and also tested at every HA start-up.
       shell_command.speedtest = "${pkgs.ookla-speedtest}/bin/speedtest --accept-license --accept-gdpr --format=json";
+      # Photo frame (reTerminal E1002, ~/src/photoframe) battery, no auth. Battery is volts,
+      # 0 if not sent; Seen is 0001-01-01 until the frame checks in after a server restart.
+      # Percent, stale and the alert live in nix/templates.yaml and nix/automations.yaml.
+      rest = [{
+        resource = "http://127.0.0.1:3020/healthz";
+        scan_interval = 900;
+        sensor = [{
+          name = "Photo frame status";
+          unique_id = "photo_frame_status";
+          value_template = "{{ value_json.status }}";
+          json_attributes_path = "$.device";
+          json_attributes = [ "Seen" "Battery" ];
+        }];
+      }];
+    } // lib.optionalAttrs hasTerminusLogin {
+      # TRMNL displays via Terminus: hourly, one login per poll (logins are capped at 5/min).
+      # State = device count; the devices attribute feeds nix/templates.yaml.
+      command_line = [{
+        sensor = {
+          name = "Terminus devices";
+          unique_id = "terminus_devices";
+          command = "${terminusDevices}/bin/terminus-devices";
+          command_timeout = 40;
+          scan_interval = 3600;
+          value_template = "{{ value_json.devices | count }}";
+          json_attributes = [ "devices" ];
+        };
+      }];
     };
     extraComponents = [
       "shelly"
@@ -264,6 +319,15 @@ in
   # Restart HA whenever the repo-managed config (automations, helpers, dashboards…) changes,
   # so a deploy always leaves the running system matching the repo.
   systemd.services.home-assistant.restartTriggers = [ ./home-assistant/config ];
+
+  # Terminus login for the TRMNL battery sensor: {"login":"<email>","password":"<pw>"}.
+  # Absent until Jack adds it; see hasTerminusLogin above.
+  age.secrets = lib.optionalAttrs hasTerminusLogin {
+    terminus-ha-login = {
+      file = ./../secrets/terminus-ha-login.age;
+      owner = "hass";
+    };
+  };
 
   # Writable folder for the Tado-vs-phones presence log
   # (allowlisted via homeassistant.allowlist_external_dirs above).
