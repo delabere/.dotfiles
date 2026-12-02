@@ -124,6 +124,7 @@
           };
         in
         {
+          # `nix run .#switch.<name>` activates a home-manager config (see README).
           apps.switch =
             nixpkgs.lib.mapAttrs
               (

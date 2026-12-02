@@ -93,6 +93,7 @@
   console.keyMap = "uk";
 
 
+  # 16 GiB swapfile on the root disk.
   swapDevices = [
     {
       device = "/swapfile";

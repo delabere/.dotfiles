@@ -111,6 +111,7 @@
       reverse_proxy 127.0.0.1:3016
     '';
   };
+  # 80/443 for the public vhosts, 8443 for the tailnet HTTPS vhost above.
   networking.firewall.allowedTCPPorts = [ 80 443 8443 ];
 
 }
