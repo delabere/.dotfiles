@@ -100,7 +100,7 @@ let
       t0=$(date +%s)
       sleep 3
       failed=$(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')
-      if ! curl -fsS -m 5 -o /dev/null http://127.0.0.1:3040/health; then failed="$failed wand-hub"; fi
+      if ! curl -fsS -m 5 -o /dev/null http://127.0.0.1:3040/healthz; then failed="$failed wand-hub"; fi
       if [ -n "''${failed// /}" ]; then
         ev checking fail "$failed"
       else
