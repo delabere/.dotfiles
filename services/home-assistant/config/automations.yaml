@@ -879,10 +879,13 @@
 - id: eink_display_battery
   alias: E-ink display needs charging
   description: 'Photo frame or a TRMNL under 20 %, or no check-in for a day (+6 h grace). TRMNLs are named by their Terminus label; it alerts again only when a display joins the list, and again after an HA restart if one is still on it.'
+  # Template, not numeric_state: after a restart the sensor is born already below 20 %, and
+  # numeric_state only fires on a crossing, so a flat frame would never alert. This fires
+  # whenever it is true, including at startup.
   triggers:
-  - trigger: numeric_state
-    entity_id: sensor.photo_frame_battery
-    below: 20
+  - trigger: template
+    value_template: >-
+      {{ states('sensor.photo_frame_battery') | float(100) < 20 }}
     id: frame_low
   - trigger: state
     entity_id: binary_sensor.photo_frame_stale
