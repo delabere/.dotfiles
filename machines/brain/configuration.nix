@@ -103,6 +103,7 @@
 
 
   # Define a user account. Don't forget to set a password with ‘passwd’.
+  # Jack's account: wheel for sudo, networkmanager for Wi-Fi.
   users = {
     users.delabere = {
       isNormalUser = true;

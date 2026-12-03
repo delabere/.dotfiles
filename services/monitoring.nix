@@ -1,5 +1,6 @@
 { config, pkgs, ... }: {
 
+  # Local-only Grafana on :3000; Prometheus scrapes the node exporter on the same host.
   services.grafana = {
     enable = true;
     settings = {

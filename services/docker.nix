@@ -4,6 +4,7 @@
   virtualisation.docker = {
     enable = true;
 
+    # Rootless daemon for delabere; setSocketVariable points DOCKER_HOST at the user socket.
     rootless = {
       enable = true;
       setSocketVariable = true;
