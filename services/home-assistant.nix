@@ -1,32 +1,22 @@
 { config, lib, pkgs, ... }:
 let
-  # TRMNL battery via Terminus needs a Terminus login for HA, kept in agenix.
-  # Until secrets/terminus-ha-login.age exists (and is git-added: flakes only
-  # see tracked files), the secret, the script and the command_line sensor are
-  # all left out, so the system still builds and the photo frame half works.
-  hasTerminusLogin = builtins.pathExists ./../secrets/terminus-ha-login.age;
-
-  # Logs in to Terminus and prints {"devices":[...]} for HA. Drops each
-  # device's api_key. The bearer token goes to curl on stdin, not argv, so it
-  # doesn't show in `ps`. Only referenced when hasTerminusLogin.
-  terminusDevices = pkgs.writeShellApplication {
-    name = "terminus-devices";
-    runtimeInputs = [ pkgs.curl pkgs.jq ];
-    text = ''
-      base=http://127.0.0.1:2300
-      token=$(curl -fsS -m 15 -X POST "$base/login" \
-        -H 'Content-Type: application/json' \
-        --data @${config.age.secrets.terminus-ha-login.path} \
-        | jq -er .access_token)
-      printf 'Authorization: Bearer %s\n' "$token" \
-      | curl -fsS -m 15 "$base/api/devices" \
-          -H 'Content-Type: application/json' -H @- \
-      | jq -c '{devices: [.data[] | {id, label,
-          battery_voltage: (.battery_voltage // .battery // 0),
-          battery_charge: (.battery_charge // 0),
-          charging, wifi_signal, refresh_rate, synced_at}]}'
-    '';
-  };
+  # TRMNL battery: Terminus keeps each display's last check-in (voltage, wifi, synced_at) in its
+  # Postgres. A root timer (below) copies that to a world-readable JSON file every 5 min, so HA
+  # needs no Terminus login. api_key is never selected.
+  terminusDevicesFile = "/var/lib/terminus-ha/devices.json";
+  terminusExport = pkgs.writeShellScript "terminus-devices-export" ''
+    set -euo pipefail
+    out=${"$"}{STATE_DIRECTORY:-/var/lib/terminus-ha}/devices.json
+    ${pkgs.docker}/bin/docker exec terminus-database psql -U terminus -d terminus_production -Atq -c "
+      select json_build_object('devices', coalesce(json_agg(json_build_object(
+        'id', d.id, 'label', d.label, 'model', m.label,
+        'battery_voltage', d.battery_voltage, 'battery_charge', d.battery_charge,
+        'charging', d.charging, 'wifi_signal', d.wifi_signal, 'refresh_rate', d.refresh_rate,
+        'synced_at', to_char(d.synced_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')) order by d.id), '[]'))
+      from device d join model m on m.id = d.model_id" > "$out.tmp"
+    chmod 644 "$out.tmp"
+    mv "$out.tmp" "$out"
+  '';
   houseCalc = builtins.readFile ./home-assistant/house-car-slot-saving.calc.jinja;
   ufhCalc = builtins.readFile ./home-assistant/ufh-preheat-saving.calc.jinja;
   prevOr0 = "(this.state | float(0) if this.state not in ['unknown', 'unavailable'] else 0)";
@@ -267,16 +257,14 @@ in
           json_attributes = [ "Seen" "Battery" ];
         }];
       }];
-    } // lib.optionalAttrs hasTerminusLogin {
-      # TRMNL displays via Terminus: hourly, one login per poll (logins are capped at 5/min).
+      # TRMNL displays via Terminus (file written by terminus-devices-export.timer).
       # State = device count; the devices attribute feeds nix/templates.yaml.
       command_line = [{
         sensor = {
           name = "Terminus devices";
           unique_id = "terminus_devices";
-          command = "${terminusDevices}/bin/terminus-devices";
-          command_timeout = 40;
-          scan_interval = 3600;
+          command = "${pkgs.coreutils}/bin/cat ${terminusDevicesFile}";
+          scan_interval = 300;
           value_template = "{{ value_json.devices | count }}";
           json_attributes = [ "devices" ];
         };
@@ -320,13 +308,20 @@ in
   # so a deploy always leaves the running system matching the repo.
   systemd.services.home-assistant.restartTriggers = [ ./home-assistant/config ];
 
-  # Terminus login for the TRMNL battery sensor: {"login":"<email>","password":"<pw>"}.
-  # Absent until Jack adds it; see hasTerminusLogin above.
-  age.secrets = lib.optionalAttrs hasTerminusLogin {
-    terminus-ha-login = {
-      file = ./../secrets/terminus-ha-login.age;
-      owner = "hass";
+  # Copies the TRMNL displays' last check-in from Terminus's database for HA (see terminusExport).
+  systemd.services.terminus-devices-export = {
+    description = "Export Terminus device battery for Home Assistant";
+    after = [ "docker-terminus-database.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = terminusExport;
+      StateDirectory = "terminus-ha";
+      StateDirectoryMode = "0755";
     };
+  };
+  systemd.timers.terminus-devices-export = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "2min"; OnUnitActiveSec = "5min"; };
   };
 
   # Writable folder for the Tado-vs-phones presence log

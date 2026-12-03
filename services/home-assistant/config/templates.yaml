@@ -124,42 +124,21 @@
       {% set t = as_datetime(s | string, none) if s else none %}
       {{ t is none or (s | string).startswith('0001-') or (t | as_local) < now() - timedelta(hours=24) }}
 
-# Optional per-TRMNL entities (battery %, voltage, stale) for dashboards. NOT needed for the
-# alert. To use: uncomment, replace Kitchen with the device's label exactly as shown in Terminus
-# (check sensor.terminus_devices > devices in Developer tools > States), copy once per TRMNL.
-# - sensor:
-#   - name: TRMNL Kitchen battery
-#     unique_id: trmnl_kitchen_battery
-#     device_class: battery
-#     unit_of_measurement: '%'
-#     state_class: measurement
-#     availability: >-
-#       {% set d = state_attr('sensor.terminus_devices','devices')
-#          | default([], true) | selectattr('label','eq','Kitchen')
-#          | first | default(none) %}
-#       {{ d is not none and ((d.battery_charge|float(0)) > 0
-#          or (d.battery_voltage|float(0)) > 0) }}
-#     state: >-
-#       {% set d = state_attr('sensor.terminus_devices','devices')
-#          | selectattr('label','eq','Kitchen') | first %}
-#       {% if d.battery_charge|float(0) > 0 %}{{ d.battery_charge|round(0)|int }}
-#       {% else %}{% set raw = (d.battery_voltage|float - 3) / 0.012 %}
-#       {{ 100 if raw >= 88 else 95 if raw >= 85 else 90 if raw >= 83
-#          else (raw|round(0)|int) if raw >= 10 else 0 if raw <= 0 else 1 }}
-#       {% endif %}
-#     attributes:
-#       voltage: >-
-#         {{ (state_attr('sensor.terminus_devices','devices') | default([], true)
-#             | selectattr('label','eq','Kitchen') | first
-#             | default({})).battery_voltage | default(none) }}
-# - binary_sensor:
-#   - name: TRMNL Kitchen stale
-#     unique_id: trmnl_kitchen_stale
-#     device_class: problem
-#     state: >-
-#       {% set d = state_attr('sensor.terminus_devices','devices')
-#          | default([], true) | selectattr('label','eq','Kitchen')
-#          | first | default(none) %}
-#       {{ d is none or not d.synced_at
-#          or as_datetime(d.synced_at | string, none) is none
-#          or (as_datetime(d.synced_at | string) | as_local) < now() - timedelta(hours=24) }}
+# The TRMNL (reTerminal E1001, Terminus device 1): battery % for the Home page graph, on Terminus's
+# own scale (battery_charge if sent, else (V - 3.0) / 0.012 with its rounding steps).
+- sensor:
+  - name: TRMNL battery
+    unique_id: trmnl_battery
+    device_class: battery
+    unit_of_measurement: '%'
+    state_class: measurement
+    availability: >-
+      {%- set d = (state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default(none) -%}
+      {{ d is not none and ((d.battery_charge | float(0)) > 0 or (d.battery_voltage | float(0)) > 0) }}
+    state: >-
+      {%- set d = (state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first -%}
+      {%- set c = d.battery_charge | float(0) -%}{%- set raw = (d.battery_voltage | float(0) - 3) / 0.012 -%}
+      {{ (c if c > 0 else 100 if raw >= 88 else 95 if raw >= 85 else 90 if raw >= 83 else raw if raw >= 10 else 0 if raw <= 0 else 1) | round(0) | int }}
+    attributes:
+      voltage: "{{ ((state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default({})).battery_voltage | default(none) }}"
+      last_seen: "{{ ((state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default({})).synced_at | default(none) }}"

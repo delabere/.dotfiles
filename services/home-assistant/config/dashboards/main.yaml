@@ -561,6 +561,29 @@ views:
   - type: grid
     cards:
     - type: heading
+      heading: Displays
+      icon: mdi:tablet
+    - type: sensor
+      entity: sensor.photo_frame_battery
+      name: Photo frame
+      icon: mdi:image-frame
+      graph: line
+      detail: 1
+      hours_to_show: 168
+      grid_options:
+        columns: 6
+    - type: sensor
+      entity: sensor.trmnl_battery
+      name: TRMNL
+      icon: mdi:tablet-dashboard
+      graph: line
+      detail: 1
+      hours_to_show: 168
+      grid_options:
+        columns: 6
+  - type: grid
+    cards:
+    - type: heading
       heading: Outside & people
       icon: mdi:weather-partly-cloudy
     - type: weather-forecast

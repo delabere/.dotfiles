@@ -15,7 +15,4 @@ in
   "hermes-env.age".publicKeys = [ brain-delabere brain-system mac-delabere ];
   # the Hermes dashboard's fixed session token, for the wand hub (~/src/wand)
   "wand-dashboard-token.age".publicKeys = [ brain-delabere brain-system mac-delabere ];
-  # Terminus login for HA's TRMNL battery sensor: {"login":"<email>","password":"<pw>"}
-  # Create from the Mac or brain: `agenix -e terminus-ha-login.age`, then git add it.
-  "terminus-ha-login.age".publicKeys = [ brain-delabere brain-system mac-delabere ];
 }
