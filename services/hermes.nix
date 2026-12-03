@@ -224,6 +224,13 @@ in
 
       timezone = config.time.timeZone;
 
+      # The browser (browser_exec) is brain's own Chromium: Hermes can't
+      # download its own on NixOS, so without this Brian had no browser and
+      # screenshotted pages through thum.io. When to use which: the browsing
+      # skill (public research there; anything private, internal or
+      # long-running here). No Browser Use cloud key is set, so it's local only.
+      browser.executable_path = "${pkgs.chromium}/bin/chromium";
+
       # Hermes refuses to send files from under /var/lib (a guard for system
       # dirs), which on NixOS is where its whole home lives, so every image or
       # document it made was silently dropped. Allow its working folders
