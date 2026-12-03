@@ -878,51 +878,41 @@
   mode: single
 - id: eink_display_battery
   alias: E-ink display needs charging
-  description: 'Photo frame or a TRMNL under 20 %, or no check-in for a day (+6 h grace). TRMNLs are named by their Terminus label; it alerts again only when a display joins the list, and again after an HA restart if one is still on it.'
-  # Template, not numeric_state: after a restart the sensor is born already below 20 %, and
-  # numeric_state only fires on a crossing, so a flat frame would never alert. This fires
-  # whenever it is true, including at startup.
+  description: 'Messages Jack on Telegram as Brian when the photo frame or a TRMNL is under 20 % or has not checked in for 24 h. Checked hourly from 08:00 to 21:00 and at most once a day (last_triggered only moves when the message is sent), so it reminds daily until charged instead of firing on every 19/20 % wobble.'
   triggers:
-  - trigger: template
-    value_template: >-
-      {{ states('sensor.photo_frame_battery') | float(100) < 20 }}
-    id: frame_low
-  - trigger: state
-    entity_id: binary_sensor.photo_frame_stale
-    to: 'on'
-    for: '06:00:00'
-    id: frame_stale
-  # to: null = state changes only, not attribute changes (the % detail)
-  - trigger: state
-    entity_id: sensor.trmnl_low_battery
-    to: null
-    id: trmnl_low
-  - trigger: state
-    entity_id: sensor.trmnl_stale
-    to: null
-    for: '06:00:00'
-    id: trmnl_stale
+  - trigger: time_pattern
+    minutes: 5
+  - trigger: homeassistant
+    event: start
+  variables:
+    items: >-
+      {%- set out = [] -%}
+      {%- if is_state('binary_sensor.photo_frame_stale', 'on') -%}
+        {%- set out = out + ["Photo frame hasn't checked in for over a day (flat?)"] -%}
+      {%- elif states('sensor.photo_frame_battery') | float(100) < 20 -%}
+        {%- set out = out + ['Photo frame ' ~ states('sensor.photo_frame_battery') ~ '% (' ~ state_attr('sensor.photo_frame_battery', 'voltage') ~ ' V)'] -%}
+      {%- endif -%}
+      {%- set bad = ['none', 'unknown', 'unavailable', ''] -%}
+      {%- if states('sensor.trmnl_low_battery') not in bad -%}
+        {%- set out = out + [state_attr('sensor.trmnl_low_battery', 'detail')] -%}
+      {%- endif -%}
+      {%- if states('sensor.trmnl_stale') not in bad -%}
+        {%- set out = out + [states('sensor.trmnl_stale') ~ " hasn't checked in for over a day (flat?)"] -%}
+      {%- endif -%}
+      {{ out }}
   conditions:
+  - condition: time
+    after: '08:00:00'
+    before: '21:00:00'
+  - condition: template
+    value_template: '{{ items | count > 0 }}'
   - condition: template
     value_template: >-
-      {%- if trigger.id in ['trmnl_low', 'trmnl_stale'] -%}
-        {%- set bad = ['none', 'unknown', 'unavailable', ''] -%}
-        {%- set new = [] if trigger.to_state is none or trigger.to_state.state in bad else trigger.to_state.state.split(', ') -%}
-        {%- set old = [] if trigger.from_state is none or trigger.from_state.state in bad else trigger.from_state.state.split(', ') -%}
-        {{ new | reject('in', old) | list | count > 0 }}
-      {%- else -%}true{%- endif -%}
+      {%- set last = state_attr('automation.e_ink_display_needs_charging', 'last_triggered') -%}
+      {{ last is none or (last | as_local).date() < now().date() }}
   actions:
-  - action: notify.mobile_app_pixel_10_pro
+  - action: shell_command.tell_brian
     data:
-      title: E-ink display needs charging
-      message: >-
-        {%- if trigger.id == 'frame_low' -%}
-        Photo frame is at {{ trigger.to_state.state }}% ({{ state_attr('sensor.photo_frame_battery', 'voltage') }} V).
-        {%- elif trigger.id == 'frame_stale' -%}
-        Photo frame hasn't checked in for over a day (flat?).
-        {%- elif trigger.id == 'trmnl_low' -%}
-        TRMNL low battery: {{ state_attr('sensor.trmnl_low_battery', 'detail') }}.
-        {%- else -%}
-        TRMNL not checked in for over a day (flat?): {{ trigger.to_state.state }}.
-        {%- endif -%}
-  mode: queued
+      message_b64: >-
+        {{ ('🔋 E-ink display needs charging:\n' ~ (items | map('regex_replace', '^', '• ') | join('\n'))) | base64_encode }}
+  mode: single

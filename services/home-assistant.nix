@@ -17,6 +17,33 @@ let
     chmod 644 "$out.tmp"
     mv "$out.tmp" "$out"
   '';
+  # HA -> Jack on Telegram, from Brian's bot. HA (user hass) can't read Brian's bot token, so
+  # shell_command.tell_brian drops the message in a spool folder and a root path unit sends it
+  # with the Bot API (same way hermes-selfdeploy sends deploy codes). The message arrives
+  # base64-encoded: HA shlex-splits rendered shell_command arguments, which apostrophes break.
+  brianSpool = "/var/lib/ha-to-brian";
+  tellBrian = pkgs.writeShellScript "ha-tell-brian" ''
+    set -eu
+    t=$(${pkgs.coreutils}/bin/mktemp ${brianSpool}/tmp.XXXXXX)
+    printf '%s' "$1" | ${pkgs.coreutils}/bin/base64 -d > "$t"
+    ${pkgs.coreutils}/bin/mv "$t" "$t.msg"
+  '';
+  brianSend = pkgs.writeShellScript "ha-to-brian-send" ''
+    set -u
+    token=$(${pkgs.gnugrep}/bin/grep '^TELEGRAM_BOT_TOKEN=' ${config.age.secrets.hermes-env.path} | ${pkgs.coreutils}/bin/cut -d= -f2-)
+    ${pkgs.coreutils}/bin/mkdir -p ${brianSpool}/failed
+    for f in ${brianSpool}/*.msg; do
+      [ -e "$f" ] || continue
+      if ${pkgs.curl}/bin/curl -fsS -m 20 -o /dev/null "https://api.telegram.org/bot$token/sendMessage" \
+          --data-urlencode "chat_id=${config.services.hermes-agent.environment.TELEGRAM_HOME_CHANNEL}" \
+          --data-urlencode "text@$f"; then
+        ${pkgs.coreutils}/bin/rm -f "$f"
+      else
+        echo "send failed, kept in ${brianSpool}/failed: $f"
+        ${pkgs.coreutils}/bin/mv "$f" ${brianSpool}/failed/
+      fi
+    done
+  '';
   houseCalc = builtins.readFile ./home-assistant/house-car-slot-saving.calc.jinja;
   ufhCalc = builtins.readFile ./home-assistant/ufh-preheat-saving.calc.jinja;
   prevOr0 = "(this.state | float(0) if this.state not in ['unknown', 'unavailable'] else 0)";
@@ -242,6 +269,9 @@ in
       recorder.exclude.entities = [ "sensor.car_charge_forecast" ];
       # Ookla's official CLI. HA's speedtestdotnet integration (speedtest-cli) read under half the
       # real speed (113 vs 273 Mbit/s side by side) and also tested at every HA start-up.
+      # Message Jack on Telegram as Brian: action shell_command.tell_brian, data message_b64:
+      # "{{ msg | base64_encode }}" (see tellBrian above).
+      shell_command.tell_brian = "${tellBrian} {{ message_b64 }}";
       shell_command.speedtest = "${pkgs.ookla-speedtest}/bin/speedtest --accept-license --accept-gdpr --format=json";
       # Photo frame (reTerminal E1002, ~/src/photoframe) battery, no auth. Battery is volts,
       # 0 if not sent; Seen is 0001-01-01 until the frame checks in after a server restart.
@@ -308,6 +338,17 @@ in
   # so a deploy always leaves the running system matching the repo.
   systemd.services.home-assistant.restartTriggers = [ ./home-assistant/config ];
 
+  # Sends what HA spools for Brian's Telegram chat (see tellBrian/brianSend above).
+  systemd.paths.ha-to-brian = {
+    wantedBy = [ "paths.target" ];
+    pathConfig.PathExistsGlob = "${brianSpool}/*.msg";
+  };
+  systemd.services.ha-to-brian = {
+    description = "Send Home Assistant messages to Jack via Brian's Telegram bot";
+    after = [ "network-online.target" ];
+    serviceConfig = { Type = "oneshot"; ExecStart = brianSend; };
+  };
+
   # Copies the TRMNL displays' last check-in from Terminus's database for HA (see terminusExport).
   systemd.services.terminus-devices-export = {
     description = "Export Terminus device battery for Home Assistant";
@@ -328,6 +369,7 @@ in
   # (allowlisted via homeassistant.allowlist_external_dirs above).
   systemd.tmpfiles.rules = [
     "d /data/.state/home-assistant/logs 0750 hass hass -"
+    "d ${brianSpool} 0700 hass hass -"
     # repo-managed HA config (automations, scenes, helpers, templates, dashboards)
     "L+ /data/.state/home-assistant/nix - - - - ${./home-assistant/config}"
   ];
