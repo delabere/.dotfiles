@@ -338,6 +338,9 @@ in
   # so a deploy always leaves the running system matching the repo.
   systemd.services.home-assistant.restartTriggers = [ ./home-assistant/config ];
 
+  # HA's unit is sandboxed (read-only /var/lib); let it write the Brian spool.
+  systemd.services.home-assistant.serviceConfig.ReadWritePaths = [ brianSpool ];
+
   # Sends what HA spools for Brian's Telegram chat (see tellBrian/brianSend above).
   systemd.paths.ha-to-brian = {
     wantedBy = [ "paths.target" ];
