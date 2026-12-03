@@ -17,7 +17,7 @@ let
     chmod 644 "$out.tmp"
     mv "$out.tmp" "$out"
   '';
-  # HA -> Jack on Telegram, from Brian's bot. HA (user hass) can't read Brian's bot token, so
+  # HA -> Jack on Telegram, from Brian's bot, and into the Wand app's feed. HA (user hass) can't read Brian's bot token, so
   # shell_command.tell_brian drops the message in a spool folder and a root path unit sends it
   # with the Bot API (same way hermes-selfdeploy sends deploy codes). The message arrives
   # base64-encoded: HA shlex-splits rendered shell_command arguments, which apostrophes break.
@@ -34,6 +34,10 @@ let
     ${pkgs.coreutils}/bin/mkdir -p ${brianSpool}/failed
     for f in ${brianSpool}/*.msg; do
       [ -e "$f" ] || continue
+      # Also into the Wand app's feed (~/src/wand hub, loopback-only /local/alert); best effort.
+      ${pkgs.jq}/bin/jq -n --rawfile t "$f" '{from: "home-assistant", title: "Home Assistant", text: $t}' \
+        | ${pkgs.curl}/bin/curl -fsS -m 10 -o /dev/null -H 'Content-Type: application/json' --data @- \
+            http://127.0.0.1:3040/local/alert || echo "wand hub didn't take it (not deployed?)"
       if ${pkgs.curl}/bin/curl -fsS -m 20 -o /dev/null "https://api.telegram.org/bot$token/sendMessage" \
           --data-urlencode "chat_id=${config.services.hermes-agent.environment.TELEGRAM_HOME_CHANNEL}" \
           --data-urlencode "text@$f"; then
