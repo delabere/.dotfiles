@@ -24,6 +24,7 @@
   # if you disable this you will have to run the full switch command
   shell.base.enable = true;
   languages.go.enable = true;
+  tools.herdr.enable = true;
 
   # use this for packages that haven't permanently made it into this config
   # if they have a more permanent place in the config then they should live

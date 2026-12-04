@@ -108,8 +108,7 @@ let
       --branch "$branch" \
       --base "$base" \
       --path "$path" \
-      --focus \
-      --json >/dev/null
+      --focus >/dev/null
 
     pane=$(${herdrBin} pane list \
       | ${pkgs.jq}/bin/jq -r '.result.panes[] | select(.focused) | .pane_id' \
