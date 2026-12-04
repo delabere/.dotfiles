@@ -58,7 +58,7 @@ file is read-only in the Nix store).
 
    ```sh
    cd ~/.dotfiles
-   git revert bc47ae0 3baa525 e4d2755
+   git revert 4028a0b bc47ae0 3baa525 e4d2755
    switch
    ```
 
