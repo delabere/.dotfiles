@@ -179,10 +179,11 @@ let
       projects_root="$HOME/src"
       log="''${XDG_CACHE_HOME:-$HOME/.cache}/herdr/herd-sesh.log"
 
-      # Catppuccin Mocha, the same palette as herdr's own dialogs
-      blue=$'\033[38;2;137;180;250m'
-      mauve=$'\033[38;2;203;166;247m'
-      dim=$'\033[38;2;108;112;134m'
+      # Plain ANSI colours, so the picker follows the terminal's theme
+      # (herdr's theme is "terminal" too)
+      blue=$'\033[34m'
+      mauve=$'\033[35m'
+      dim=$'\033[90m'
       reset=$'\033[0m'
       mkdir -p "$(dirname "$log")"
 
@@ -272,9 +273,8 @@ let
         pick)
           sel=$(list all | fzf --ansi --delimiter=$'\t' --with-nth=1 --nth=1 \
             --tiebreak=index --no-scrollbar --info=inline-right \
-            --border=none --no-separator --prompt '❯ ' --pointer '▌' \
-            --color 'bg:#181825,bg+:#313244,fg:#a6adc8,fg+:#cdd6f4,hl:#f38ba8,hl+:#f38ba8' \
-            --color 'header:#6c7086,info:#6c7086,prompt:#cba6f7,pointer:#cba6f7,marker:#b4befe,spinner:#f5e0dc,gutter:#181825' \
+            --border=none --no-separator --prompt '❯ ' --pointer '▌' --gutter ' ' \
+            --color '16,bg:-1,gutter:-1,hl:red,hl+:red,header:bright-black,info:bright-black,prompt:magenta,pointer:magenta,marker:blue' \
             --header '^a all  ^t open  ^g projects  ^x zoxide  ^f find  ^d close' \
             --bind 'tab:down,btab:up' \
             --bind "ctrl-a:change-prompt(❯ )+reload($self list all)" \
@@ -441,9 +441,10 @@ in
       onboarding = false
 
       [theme]
-      # catppuccin, terminal, tokyo-night, dracula, nord, gruvbox, one-dark,
-      # solarized, kanagawa, rose-pine, vesper
-      name = "catppuccin"
+      # "terminal" uses the terminal's own colours, so herdr and herd-sesh
+      # follow whatever theme iTerm has. Named themes: catppuccin, tokyo-night,
+      # dracula, nord, gruvbox, one-dark, solarized, kanagawa, rose-pine, vesper
+      name = "terminal"
 
       [worktrees]
       directory = "~/${cfg.worktreeDir}"
