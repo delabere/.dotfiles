@@ -420,6 +420,18 @@ in
     # Trial: herdr is the multiplexer, tmux is gone. Undo by dropping `primary`.
     programs.tmux.enable = lib.mkIf cfg.primary (lib.mkForce false);
 
+    # Starship's add_newline puts a blank line above every prompt, including
+    # the first one in a new pane, which leaves a gap under herdr's pane
+    # border. Print the gap ourselves instead: before every prompt except the
+    # first in a shell (and the first after `clear`).
+    programs.starship.settings.add_newline = lib.mkIf cfg.primary false;
+    programs.zsh.initContent = lib.mkIf cfg.primary (lib.mkAfter ''
+      _prompt_gap_skip=1
+      _prompt_gap() { if (( _prompt_gap_skip )); then _prompt_gap_skip=0; else print; fi }
+      precmd_functions=(_prompt_gap $precmd_functions)
+      clear() { command clear "$@"; _prompt_gap_skip=1; }
+    '');
+
     programs.tmux.extraConfig = lib.mkIf (!cfg.primary) (lib.mkAfter ''
       # Hand the terminal over to herdr; tmux reattaches when herdr exits.
       bind ${cfg.tmuxKey} run-shell -b "${herd}/bin/herd"
@@ -516,12 +528,12 @@ in
       navigate_pane_up = "shift+k"
       navigate_pane_down = "shift+j"
 
-      # Workspaces replace tmux sessions. prefix+o (herdr-navigator, below) is
-      # the sesh picker; prefix+w cycles open workspaces, prefix+g jumps to any
+      # Workspaces replace tmux sessions. prefix+o (herd-sesh, below) is the
+      # sesh picker; prefix+w walks the workspace list, prefix+g jumps to any
       # pane or agent.
       new_workspace = "prefix+shift+e"
 
-      # Moved off prefix+o, which is the navigator.
+      # Moved off prefix+o, which is herd-sesh.
       open_notification_target = "prefix+a"
 
       # Worktree workspaces are the workmux replacement. open_worktree adopts
