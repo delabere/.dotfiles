@@ -177,6 +177,8 @@ let
     text = ''
       self="$0"
       projects_root="$HOME/src"
+      log="''${XDG_CACHE_HOME:-$HOME/.cache}/herdr/herd-sesh.log"
+      mkdir -p "$(dirname "$log")"
 
       # Shows $HOME as ~ (display only).
       tilde() {
@@ -187,9 +189,16 @@ let
       # id, label, path, linked-worktree, repo, focused; separated by \x1f
       # because read collapses empty tab-separated fields.
       open_workspaces() {
-        local panes
-        panes=$(herdr pane list)
-        herdr workspace list | jq -r --argjson panes "$panes" '
+        local ws panes
+        if ! ws=$(herdr workspace list 2>>"$log"); then
+          echo "$(date '+%F %T') herdr workspace list failed: $ws" >>"$log"
+          return 0
+        fi
+        if ! panes=$(herdr pane list 2>>"$log") || ! jq -e .result.panes >/dev/null 2>&1 <<<"$panes"; then
+          echo "$(date '+%F %T') herdr pane list failed: $panes" >>"$log"
+          panes='{"result":{"panes":[]}}'
+        fi
+        jq -r --argjson panes "$panes" '
           .result.workspaces[] as $w
           | ($w.worktree.checkout_path
              // ([$panes.result.panes[] | select(.workspace_id == $w.workspace_id) | .cwd][0])
@@ -197,23 +206,25 @@ let
           | [$w.workspace_id, $w.label, $path,
              (($w.worktree.is_linked_worktree // false) | tostring),
              ($w.worktree.repo_name // ""), ($w.focused | tostring)]
-          | join("\u001f")'
+          | join("\u001f")' <<<"$ws" 2>>"$log" \
+          || echo "$(date '+%F %T') jq failed on: $ws" >>"$log"
       }
 
       # Rows are: display <tab> kind <tab> target
       list() {
         local which="''${1:-all}"
         declare -A seen=()
-        local id label path linked repo focused
+        local id label path linked repo focused here
 
         while IFS=$'\x1f' read -r id label path linked repo focused; do
           [ -n "$path" ] && seen["$path"]=1
-          [ "$focused" = true ] && continue
           case "$which" in all | open) ;; *) continue ;; esac
+          here=""
+          [ "$focused" = true ] && here=$' \033[2m(here)\033[0m'
           if [ "$linked" = true ]; then
-            printf '\033[35m⎇\033[0m %s \033[2m›\033[0m %s\topen\t%s\n' "$repo" "$label" "$id"
+            printf '\033[35m⎇\033[0m %s \033[2m›\033[0m %s%s\topen\t%s\n' "$repo" "$label" "$here" "$id"
           else
-            printf '\033[34m●\033[0m %s\topen\t%s\n' "$label" "$id"
+            printf '\033[34m●\033[0m %s%s\topen\t%s\n' "$label" "$here" "$id"
           fi
         done < <(open_workspaces)
 
@@ -255,7 +266,7 @@ let
         pick)
           sel=$(list all | fzf --ansi --delimiter=$'\t' --with-nth=1 --nth=1 \
             --tiebreak=index --no-scrollbar --info=inline-right \
-            --border=rounded --border-label ' herd ' --prompt '⚡  ' \
+            --border=none --prompt '⚡  ' \
             --header '^a all  ^t open  ^g projects  ^x zoxide  ^f find  ^d close' \
             --bind 'tab:down,btab:up' \
             --bind "ctrl-a:change-prompt(⚡  )+reload($self list all)" \
