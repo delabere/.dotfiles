@@ -32,6 +32,12 @@ Done outside the repo, so a revert does **not** undo these:
   `plugins.json`, navigator pins in `plugins/config/herdr-navigator/`).
 - **Worktrees** made by `herd-wt` live under `~/projects/worktrees/herdr/`.
 
+Later fix on top: LazyVim binds `<C-hjkl>` to plain window moves after plugins load,
+which swallowed the keys inside nvim. `herdr-nvim-nav`'s `setup()` therefore runs from
+`nvim/.config/nvim/lua/config/keymaps.lua` (loaded after LazyVim's defaults). The same
+commit adds `onboarding = false` to the herdr config (herdr can't write it itself: the
+file is read-only in the Nix store).
+
 ## Going back to tmux
 
 1. Stop herdr and remove what it put outside the repo (while herdr is still installed):
@@ -52,7 +58,7 @@ Done outside the repo, so a revert does **not** undo these:
 
    ```sh
    cd ~/.dotfiles
-   git revert e4d2755
+   git revert 3baa525 e4d2755
    switch
    ```
 
