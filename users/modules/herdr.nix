@@ -179,12 +179,28 @@ let
       projects_root="$HOME/src"
       log="''${XDG_CACHE_HOME:-$HOME/.cache}/herdr/herd-sesh.log"
 
-      # Plain ANSI colours, so the picker follows the terminal's theme
-      # (herdr's theme is "terminal" too)
-      blue=$'\033[34m'
-      mauve=$'\033[35m'
-      dim=$'\033[90m'
+      # Colours follow herdr's own theme: read [theme] name from herdr's
+      # config and look its palette up in herdr-themes.json (copied from the
+      # palettes herdr ships). "terminal" or anything unknown falls back to
+      # the terminal's ANSI colours.
       reset=$'\033[0m'
+      herdr_config="''${XDG_CONFIG_HOME:-$HOME/.config}/herdr/config.toml"
+      theme=$(awk '/^\[/ { s = ($0 == "[theme]") } s && /^name[[:space:]]*=/ { gsub(/^[^"]*"|".*$/, ""); print; exit }' \
+        "$herdr_config" 2>/dev/null || true)
+      theme_key=$(printf '%s' "$theme" | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]')
+      palette=$(jq -c --arg k "$theme_key" '(.aliases[$k] // empty) as $t | .themes[$t] // empty' \
+        ${./herdr-themes.json} 2>/dev/null || true)
+      hex2esc() { printf '\033[38;2;%d;%d;%dm' "0x''${1:1:2}" "0x''${1:3:2}" "0x''${1:5:2}"; }
+      if [ -n "$palette" ]; then
+        p() { jq -r --arg k "$1" '.[$k]' <<<"$palette"; }
+        bg=$(p panel_bg); sel=$(p surface0); text=$(p text); sub=$(p subtext0)
+        muted=$(p overlay0); accent=$(p mauve); mark=$(p blue); hl=$(p red)
+        blue=$(hex2esc "$mark"); mauve=$(hex2esc "$accent"); dim=$(hex2esc "$muted")
+        fzf_colors="bg:$bg,bg+:$sel,fg:$sub,fg+:$text,hl:$hl,hl+:$hl,header:$muted,info:$muted,prompt:$accent,pointer:$accent,marker:$mark,gutter:$bg"
+      else
+        blue=$'\033[34m'; mauve=$'\033[35m'; dim=$'\033[90m'
+        fzf_colors="16,bg:-1,gutter:-1,hl:red,hl+:red,header:bright-black,info:bright-black,prompt:magenta,pointer:magenta,marker:blue"
+      fi
       mkdir -p "$(dirname "$log")"
 
       # Shows $HOME as ~ (display only).
@@ -274,7 +290,7 @@ let
           sel=$(list all | fzf --ansi --delimiter=$'\t' --with-nth=1 --nth=1 \
             --tiebreak=index --no-scrollbar --info=inline-right \
             --border=none --no-separator --prompt '❯ ' --pointer '▌' --gutter ' ' \
-            --color '16,bg:-1,gutter:-1,hl:red,hl+:red,header:bright-black,info:bright-black,prompt:magenta,pointer:magenta,marker:blue' \
+            --color "$fzf_colors" \
             --header '^a all  ^t open  ^g projects  ^x zoxide  ^f find  ^d close' \
             --bind 'tab:down,btab:up' \
             --bind "ctrl-a:change-prompt(❯ )+reload($self list all)" \
@@ -441,10 +457,10 @@ in
       onboarding = false
 
       [theme]
-      # "terminal" uses the terminal's own colours, so herdr and herd-sesh
-      # follow whatever theme iTerm has. Named themes: catppuccin, tokyo-night,
-      # dracula, nord, gruvbox, one-dark, solarized, kanagawa, rose-pine, vesper
-      name = "terminal"
+      # herd-sesh (prefix+o) picks up whatever is set here.
+      # catppuccin, terminal, tokyo-night, dracula, nord, gruvbox, one-dark,
+      # solarized, kanagawa, rose-pine, vesper (plus their light variants)
+      name = "catppuccin"
 
       [worktrees]
       directory = "~/${cfg.worktreeDir}"
