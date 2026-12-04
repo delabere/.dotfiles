@@ -328,6 +328,8 @@ in
       resume_agents_on_restore = true
 
       [ui]
+      # prefix+b hides the sidebar completely instead of a narrow strip
+      sidebar_collapsed_mode = "hidden"
       hide_tab_bar_when_single_tab = true
       show_agent_labels_on_pane_borders = true
 
@@ -364,6 +366,14 @@ in
       close_pane = "prefix+shift+x"
       close_tab = "prefix+shift+q"
       close_workspace = "prefix+shift+d"
+
+      # Workspace navigation (prefix+w, the sidebar's keyboard mode): j/k walk
+      # the workspace list like any vim list. Panes are on ctrl+hjkl anyway, so
+      # the mode's own pane up/down moves to shift.
+      navigate_workspace_up = ["k", "up"]
+      navigate_workspace_down = ["j", "down"]
+      navigate_pane_up = "shift+k"
+      navigate_pane_down = "shift+j"
 
       # Workspaces replace tmux sessions. prefix+o (herdr-navigator, below) is
       # the sesh picker; prefix+w cycles open workspaces, prefix+g jumps to any
