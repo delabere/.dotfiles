@@ -167,6 +167,110 @@ let
       "$launch; ${tmuxBin} attach-session -t '$session' || ${tmuxBin} attach-session"
   '';
 
+  # sesh for herdr, on prefix+o: one fzf list of open workspaces (worktrees
+  # marked ⎇), zoxide folders and repos under ~/src, best match at the bottom
+  # next to the prompt. Enter focuses an open workspace or creates one for the
+  # folder. Runs in a centred herdr popup.
+  herd-sesh = pkgs.writeShellApplication {
+    name = "herd-sesh";
+    runtimeInputs = [ pkgs.herdr pkgs.jq pkgs.fzf pkgs.zoxide pkgs.fd pkgs.findutils pkgs.coreutils ];
+    text = ''
+      self="$0"
+      projects_root="$HOME/src"
+
+      # Shows $HOME as ~ (display only).
+      tilde() {
+        local t='~'
+        case "$1" in "$HOME") echo "$t" ;; "$HOME"/*) echo "$t/''${1#"$HOME"/}" ;; *) echo "$1" ;; esac
+      }
+
+      # id, label, path, linked-worktree, repo, focused; separated by \x1f
+      # because read collapses empty tab-separated fields.
+      open_workspaces() {
+        local panes
+        panes=$(herdr pane list)
+        herdr workspace list | jq -r --argjson panes "$panes" '
+          .result.workspaces[] as $w
+          | ($w.worktree.checkout_path
+             // ([$panes.result.panes[] | select(.workspace_id == $w.workspace_id) | .cwd][0])
+             // "") as $path
+          | [$w.workspace_id, $w.label, $path,
+             (($w.worktree.is_linked_worktree // false) | tostring),
+             ($w.worktree.repo_name // ""), ($w.focused | tostring)]
+          | join("\u001f")'
+      }
+
+      # Rows are: display <tab> kind <tab> target
+      list() {
+        local which="''${1:-all}"
+        declare -A seen=()
+        local id label path linked repo focused
+
+        while IFS=$'\x1f' read -r id label path linked repo focused; do
+          [ -n "$path" ] && seen["$path"]=1
+          [ "$focused" = true ] && continue
+          case "$which" in all | open) ;; *) continue ;; esac
+          if [ "$linked" = true ]; then
+            printf '\033[35m⎇\033[0m %s \033[2m›\033[0m %s\topen\t%s\n' "$repo" "$label" "$id"
+          else
+            printf '\033[34m●\033[0m %s\topen\t%s\n' "$label" "$id"
+          fi
+        done < <(open_workspaces)
+
+        dir_row() {
+          [ -z "''${seen["$1"]:-}" ] || return 0
+          seen["$1"]=1
+          printf '\033[2m○\033[0m %s\tdir\t%s\n' "$(tilde "$1")" "$1"
+        }
+        case "$which" in all | zoxide)
+          while IFS= read -r d; do dir_row "$d"; done < <(zoxide query -l 2>/dev/null) ;;
+        esac
+        case "$which" in all | projects)
+          if [ -d "$projects_root" ]; then
+            while IFS= read -r d; do dir_row "$d"; done < <(
+              find "$projects_root" -mindepth 2 -maxdepth 3 -name .git -printf '%h\n' 2>/dev/null | sort)
+          fi ;;
+        esac
+        case "$which" in find)
+          while IFS= read -r d; do dir_row "''${d%/}"; done < <(
+            fd -H -d 2 -t d -E .Trash -E .git . "$HOME" 2>/dev/null) ;;
+        esac
+      }
+
+      go() {
+        case "$1" in
+          open) herdr workspace focus "$2" >/dev/null ;;
+          dir) herdr workspace create --cwd "$2" --label "$(basename "$2")" --focus >/dev/null ;;
+        esac
+      }
+
+      close() {
+        [ "$1" = open ] && herdr workspace close "$2" >/dev/null 2>&1 || true
+      }
+
+      case "''${1:-pick}" in
+        list) list "''${2:-all}" ;;
+        go) go "$2" "$3" ;;
+        close) close "$2" "$3" ;;
+        pick)
+          sel=$(list all | fzf --ansi --delimiter=$'\t' --with-nth=1 --nth=1 \
+            --tiebreak=index --no-scrollbar --info=inline-right \
+            --border=rounded --border-label ' herd ' --prompt '⚡  ' \
+            --header '^a all  ^t open  ^g projects  ^x zoxide  ^f find  ^d close' \
+            --bind 'tab:down,btab:up' \
+            --bind "ctrl-a:change-prompt(⚡  )+reload($self list all)" \
+            --bind "ctrl-t:change-prompt(●  )+reload($self list open)" \
+            --bind "ctrl-g:change-prompt(  )+reload($self list projects)" \
+            --bind "ctrl-x:change-prompt(○  )+reload($self list zoxide)" \
+            --bind "ctrl-f:change-prompt(🔎  )+reload($self list find)" \
+            --bind "ctrl-d:execute-silent($self close {2} {3})+reload($self list all)") || exit 0
+          IFS=$'\t' read -r _ kind target <<<"$sel"
+          go "$kind" "$target"
+          ;;
+      esac
+    '';
+  };
+
   # Creates a worktree-backed herdr workspace and starts the agent in it.
   # herdr has no declarative startup layout, so the agent is launched over the
   # socket API once the new workspace has focus.
@@ -275,6 +379,7 @@ in
       pkgs.herdr
       herd
       herd-wt
+      herd-sesh
     ];
 
     # Trial: herdr is the multiplexer, tmux is gone. Undo by dropping `primary`.
@@ -404,12 +509,15 @@ in
       width = "90%"
       height = "90%"
 
-      # sesh for herdr: open workspaces, agents, zoxide and ~/src in one fuzzy
-      # picker. Enter on a directory reuses its workspace or creates one.
+      # sesh for herdr (herd-sesh): one fzf list of open workspaces, worktrees,
+      # zoxide and ~/src, centred like sesh's popup. Enter on a folder reuses
+      # its workspace or creates one.
       [[keys.command]]
       key = "prefix+o"
-      type = "plugin_action"
-      command = "herdr-navigator.open"
+      type = "popup"
+      command = "${herd-sesh}/bin/herd-sesh"
+      width = "60%"
+      height = "60%"
 
       # tmux's prefix+L: back to the previous workspace.
       [[keys.command]]
