@@ -61,7 +61,7 @@
 # whose `devices` attribute lists every display Terminus knows. The two TRMNL sensors below
 # work across all devices and name them by their Terminus label, so the alert needs no labels
 # filled in. Until sensor.terminus_devices exists they are unavailable (no alerts).
-# TRMNL % follows Terminus: battery_charge if sent, else (V - 3.0) / 0.012 with its rounding steps.
+# TRMNL %: battery_charge if sent, else the photo frame's 3.3-4.2 V straight line.
 - sensor:
   - name: Photo frame battery
     unique_id: photo_frame_battery
@@ -84,8 +84,7 @@
       {%- set ns = namespace(out=[]) -%}
       {%- for d in state_attr('sensor.terminus_devices','devices') or [] -%}
         {%- set c = d.battery_charge | float(0) -%}{%- set v = d.battery_voltage | float(0) -%}
-        {%- set raw = (v - 3) / 0.012 -%}
-        {%- set pct = c if c > 0 else (100 if raw >= 88 else 95 if raw >= 85 else 90 if raw >= 83 else raw if raw >= 10 else 0 if raw <= 0 else 1) if v > 0 else none -%}
+        {%- set pct = c if c > 0 else ([0, [100, (v - 3.3) / 0.9 * 100] | min] | max) if v > 0 else none -%}
         {%- if pct is not none and pct < 20 -%}{%- set ns.out = ns.out + [d.label or ('device ' ~ d.id)] -%}{%- endif -%}
       {%- endfor -%}
       {{ ns.out | sort | join(', ') if ns.out else 'none' }}
@@ -95,8 +94,7 @@
         {%- set ns = namespace(out=[]) -%}
         {%- for d in state_attr('sensor.terminus_devices','devices') or [] -%}
           {%- set c = d.battery_charge | float(0) -%}{%- set v = d.battery_voltage | float(0) -%}
-          {%- set raw = (v - 3) / 0.012 -%}
-          {%- set pct = c if c > 0 else (100 if raw >= 88 else 95 if raw >= 85 else 90 if raw >= 83 else raw if raw >= 10 else 0 if raw <= 0 else 1) if v > 0 else none -%}
+          {%- set pct = c if c > 0 else ([0, [100, (v - 3.3) / 0.9 * 100] | min] | max) if v > 0 else none -%}
           {%- if pct is not none and pct < 20 -%}{%- set ns.out = ns.out + [(d.label or ('device ' ~ d.id)) ~ ' ' ~ (pct | round(0) | int) ~ '% (' ~ v ~ ' V)'] -%}{%- endif -%}
         {%- endfor -%}
         {{ ns.out | sort | join(', ') if ns.out else 'none' }}
@@ -124,9 +122,17 @@
       {% set t = as_datetime(s | string, none) if s else none %}
       {{ t is none or (s | string).startswith('0001-') or (t | as_local) < now() - timedelta(hours=24) }}
 
-# The TRMNL (reTerminal E1001, Terminus device 1): battery % for the Home page graph, on Terminus's
-# own scale (battery_charge if sent, else (V - 3.0) / 0.012 with its rounding steps).
-- sensor:
+# The TRMNL (reTerminal E1001, Terminus device 1): battery % for the Home page graph.
+# Its voltage wobbles by 0.01 V between check-ins (3.99/4.00 V), and Terminus's own % has a 7-point
+# step right there (83 -> 90 %), so the graph jittered. Here the voltage is smoothed (each new reading
+# moves it 10 % of the way; a jump of over 0.1 V, i.e. charging, is taken at once) and turned into %
+# on the same 3.3-4.2 V straight line as the photo frame.
+- trigger:
+  - trigger: state
+    entity_id: sensor.terminus_devices
+  - trigger: homeassistant
+    event: start
+  sensor:
   - name: TRMNL battery
     unique_id: trmnl_battery
     device_class: battery
@@ -134,11 +140,20 @@
     state_class: measurement
     availability: >-
       {%- set d = (state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default(none) -%}
-      {{ d is not none and ((d.battery_charge | float(0)) > 0 or (d.battery_voltage | float(0)) > 0) }}
+      {{ d is not none and (d.battery_voltage | float(0)) > 0 }}
     state: >-
       {%- set d = (state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first -%}
-      {%- set c = d.battery_charge | float(0) -%}{%- set raw = (d.battery_voltage | float(0) - 3) / 0.012 -%}
-      {{ (c if c > 0 else 100 if raw >= 88 else 95 if raw >= 85 else 90 if raw >= 83 else raw if raw >= 10 else 0 if raw <= 0 else 1) | round(0) | int }}
+      {%- set v = d.battery_voltage | float(0) -%}
+      {%- set prev = (this.attributes.smoothed_voltage | default(none)) if this is defined and this.attributes is defined else none -%}
+      {%- set sv = v if prev is none or (v - prev | float(v)) | abs > 0.1 else prev | float(v) * 0.9 + v * 0.1 -%}
+      {{ ([0, [100, (sv - 3.3) / 0.9 * 100] | min] | max) | round(0) | int }}
     attributes:
-      voltage: "{{ ((state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default({})).battery_voltage | default(none) }}"
-      last_seen: "{{ ((state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default({})).synced_at | default(none) }}"
+      voltage: >-
+        {{ ((state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default({})).battery_voltage | default(none) }}
+      smoothed_voltage: >-
+        {%- set d = (state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default({}) -%}
+        {%- set v = d.battery_voltage | default(0) | float(0) -%}
+        {%- set prev = (this.attributes.smoothed_voltage | default(none)) if this is defined and this.attributes is defined else none -%}
+        {{ (v if prev is none or (v - prev | float(v)) | abs > 0.1 else prev | float(v) * 0.9 + v * 0.1) | round(4) }}
+      last_seen: >-
+        {{ ((state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default({})).synced_at | default(none) }}
