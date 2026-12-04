@@ -1,6 +1,7 @@
 { pkgs
 , config
 , lib
+, inputs
 , ...
 }:
 let
@@ -11,6 +12,100 @@ let
 
   tmuxBin = "${config.programs.tmux.package}/bin/tmux";
   herdrBin = "${pkgs.herdr}/bin/herdr";
+
+  # herdr half of herdr-nvim-nav: a tiny C action that, on ctrl+hjkl, forwards
+  # the chord to Neovim when it owns the focused pane and moves herdr's focus
+  # otherwise (what vim-tmux-navigator does with `if -F "#{@pane-is-vim}"`).
+  # `herdr plugin install` would compile it on the fly; building it here keeps
+  # it pinned by flake.lock. The Neovim half lives in the nvim config.
+  herdrNvimNav = pkgs.stdenv.mkDerivation {
+    pname = "herdr-nvim-nav";
+    version = "0.1.0-unstable";
+    src = inputs.herdr-nvim-nav;
+    buildPhase = ''
+      runHook preBuild
+      $CC -O2 -Wall -o herdr-nvim-nav herdr-nvim-nav.c
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out
+      cp herdr-plugin.toml herdr-nvim-nav $out/
+      runHook postInstall
+    '';
+  };
+
+  # herdr-navigator: the sesh replacement on prefix+o. Its manifest runs
+  # ./target/release/herdr-navigator, so the plugin dir mirrors that layout.
+  herdrNavigator = pkgs.rustPlatform.buildRustPackage {
+    pname = "herdr-navigator";
+    version = "0.3.6";
+    src = inputs.herdr-navigator;
+    cargoLock.lockFile = "${inputs.herdr-navigator}/Cargo.lock";
+    doCheck = false;
+    postInstall = ''
+      mkdir -p $out/plugin/target/release
+      cp herdr-plugin.toml $out/plugin/
+      ln -s $out/bin/herdr-navigator $out/plugin/target/release/herdr-navigator
+    '';
+  };
+
+  # Navigator writes its pins and jump-back history next to this file, so only
+  # the file is linked in; the directory stays writable.
+  navigatorConfig = pkgs.writeText "herdr-navigator-config.toml" ''
+    # Managed by home-manager (users/modules/herdr.nix). Do not edit in place.
+
+    [picker]
+    reuse_existing = true
+    create_missing = true
+    prefix_workspace_labels = false
+    engine = "nucleo"
+    source_order = ["workspace", "agent", "zoxide", "root", "session", "server", "project", "quick", "plugin"]
+    source_priority_boost = 5
+    agent_sort = "herdr"
+    preview = true
+    detailed_rows = true
+    # Versions come from flake.lock, not GitHub release checks
+    check_updates = false
+    vim_mode = false
+
+    [notifications]
+    enabled = true
+    audio = false
+
+    [jump_back]
+    enabled = true
+    pin_previous = true
+
+    [sources]
+    open_workspaces = true
+    agents = true
+    zoxide = true
+    roots = true
+    sessions = true
+    servers = true
+    # Herdr Plus isn't installed
+    herdr_plus_projects = false
+    herdr_plus_quick_actions = false
+
+    [theme]
+    inherit_herdr = true
+
+    # Every project lives directly under ~/src (a few one level down, in forks/);
+    # zoxide covers everything else, ~/.dotfiles included.
+    [[roots]]
+    path = "~/src"
+    max_depth = 2
+
+    [sessions]
+    local = true
+  '';
+
+  # Plugins built from flake inputs, registered with herdr on every switch.
+  herdrPlugins = {
+    herdr-nvim-nav = herdrNvimNav;
+    herdr-navigator = "${herdrNavigator}/plugin";
+  };
 
   worktreeRoot = "${config.home.homeDirectory}/${cfg.worktreeDir}";
 
@@ -101,6 +196,16 @@ let
     rel=''${root#"$HOME"/}
     path="${worktreeRoot}/$repo/$branch/$rel"
 
+    # A branch that only exists on origin (someone else's PR) gets a local
+    # tracking branch first: `herdr worktree create` checks out an existing
+    # local branch instead of creating a new one from the base.
+    if ! ${pkgs.git}/bin/git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
+      ${pkgs.git}/bin/git -C "$root" fetch --quiet origin "$branch" 2>/dev/null || true
+      if ${pkgs.git}/bin/git -C "$root" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+        ${pkgs.git}/bin/git -C "$root" branch --quiet --track "$branch" "origin/$branch"
+      fi
+    fi
+
     # --cwd pins the source repo to the primary checkout, so this works from
     # inside a worktree workspace too, unlike the built-in new_worktree dialog.
     ${herdrBin} worktree create \
@@ -108,6 +213,7 @@ let
       --branch "$branch" \
       --base "$base" \
       --path "$path" \
+      --label "$branch" \
       --focus >/dev/null
 
     pane=$(${herdrBin} pane list \
@@ -119,7 +225,10 @@ let
       exit 1
     fi
 
-    exec ${herdrBin} agent start ${cfg.agent} --kind ${cfg.agent} --pane "$pane"
+    # Agent names are unique per server and reject characters like "/", so
+    # name it after the branch with anything unusual turned into "-".
+    name="''${branch//[^A-Za-z0-9_-]/-}"
+    exec ${herdrBin} agent start "$name" --kind ${cfg.agent} --pane "$pane"
   '';
 in
 {
@@ -128,6 +237,12 @@ in
       type = types.bool;
       default = false;
       description = "herdr agent multiplexer, launched from tmux via the herd wrapper";
+    };
+
+    tools.herdr.primary = mkOption {
+      type = types.bool;
+      default = false;
+      description = "herdr replaces tmux: tmux is switched off and the terminal opens herdr";
     };
 
     tools.herdr.agent = mkOption {
@@ -162,14 +277,40 @@ in
       herd-wt
     ];
 
-    programs.tmux.extraConfig = lib.mkAfter ''
+    # Trial: herdr is the multiplexer, tmux is gone. Undo by dropping `primary`.
+    programs.tmux.enable = lib.mkIf cfg.primary (lib.mkForce false);
+
+    programs.tmux.extraConfig = lib.mkIf (!cfg.primary) (lib.mkAfter ''
       # Hand the terminal over to herdr; tmux reattaches when herdr exits.
       bind ${cfg.tmuxKey} run-shell -b "${herd}/bin/herd"
-    '';
+    '');
+
+    # Register the plugins from the store. Relinked on every switch so a bumped
+    # flake input is picked up; a running server needs `herd --restart`.
+    home.activation.herdrPlugins = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+      lib.concatStrings (lib.mapAttrsToList
+        (id: dir: ''
+          run ${herdrBin} plugin unlink ${id} >/dev/null 2>&1 || true
+          if ! run ${herdrBin} plugin link ${dir} </dev/null >/dev/null 2>&1; then
+            echo "herdr: could not link ${id}; try: herdr plugin link ${dir}" >&2
+          fi
+        '')
+        herdrPlugins)
+      + ''
+        # Ask herdr where the navigator's config lives rather than assuming.
+        if navdir=$(${herdrBin} plugin config-dir herdr-navigator 2>/dev/null) && [ -n "$navdir" ]; then
+          run mkdir -p "$navdir"
+          run ln -sfn ${navigatorConfig} "$navdir/config.toml"
+        else
+          echo "herdr: could not find herdr-navigator's config dir" >&2
+        fi
+      ''
+    );
 
     xdg.configFile."herdr/config.toml".text = ''
       # Managed by home-manager (users/modules/herdr.nix). Do not edit in place.
-      # Apply changes with: home-manager switch && herdr server reload-config
+      # Theme/UI changes: switch && herdr server reload-config
+      # Prefix/keybinding changes: switch && herd --restart
 
       [theme]
       # catppuccin, terminal, tokyo-night, dracula, nord, gruvbox, one-dark,
@@ -189,44 +330,49 @@ in
       [ui.toast]
       delivery = "herdr"
 
+      # Laid out to feel like the tmux config in core.nix. Anything not set here
+      # keeps herdr's default (prefix+? lists them all).
       [keys]
-      # Matches the tmux secondary prefix, which is the one that is comfortable
-      # on the split external keyboard. herdr supports a single prefix only:
-      # there is no equivalent of tmux's prefix2, so ctrl+a is not available here.
-      prefix = "ctrl+b"
+      # Both tmux prefixes: ctrl+a on the laptop keyboard, ctrl+b on the split
+      # keyboard where ctrl and a share a key.
+      prefix = ["ctrl+a", "ctrl+b"]
 
-      # Splits mirror the tmux bindings: v beside, x below.
+      # Splits, as in tmux: v side by side, x stacked.
       split_vertical = "prefix+v"
       split_horizontal = "prefix+x"
 
-      # prefix+c is deliberately left unbound, as it is in tmux.
-      new_tab = "prefix+t"
-
-      # Direct (prefix-less) pane movement, matching the ctrl+hjkl muscle memory
-      # that vim-tmux-navigator provides under tmux. herdr has no equivalent of
-      # that plugin, so these are intercepted globally and are NOT forwarded to
-      # the focused application: use <C-w>hjkl for splits inside nvim.
-      focus_pane_left = "ctrl+h"
-      focus_pane_down = "ctrl+j"
-      focus_pane_up = "ctrl+k"
-      focus_pane_right = "ctrl+l"
-
-      detach = "prefix+d"
+      # tmux: prefix+m zooms, prefix+d detaches.
       zoom = "prefix+m"
+      detach = "prefix+d"
+
+      # tmux resized with a repeatable prefix+hjkl. herdr's equivalent is resize
+      # mode: prefix+r, then hjkl as often as needed, esc to leave.
       resize_mode = "prefix+r"
 
-      # Moved clear of the split bindings above.
+      # Pane movement is ctrl+hjkl via herdr-nvim-nav (bottom of this file);
+      # herdr's defaults prefix+hjkl still move focus as a fallback.
+
+      # New tab moves off prefix+c, which is left unbound as in tmux (it kept
+      # nuking the layout by accident there).
+      new_tab = "prefix+t"
+
+      # Closing things sits on shift so it is hard to hit by accident.
       close_pane = "prefix+shift+x"
-      close_tab = "prefix+shift+k"
+      close_tab = "prefix+shift+q"
       close_workspace = "prefix+shift+d"
 
-      # Worktree-backed workspaces are the workmux equivalent. open_worktree
-      # adopts worktrees that already exist on disk, including workmux's.
+      # Workspaces replace tmux sessions. prefix+o (herdr-navigator, below) is
+      # the sesh picker; prefix+w cycles open workspaces, prefix+g jumps to any
+      # pane or agent.
+      new_workspace = "prefix+shift+e"
+
+      # Moved off prefix+o, which is the navigator.
+      open_notification_target = "prefix+a"
+
+      # Worktree workspaces are the workmux replacement. open_worktree adopts
+      # worktrees that already exist on disk, including workmux's.
       new_worktree = "prefix+shift+g"
       open_worktree = "prefix+shift+o"
-
-      # Moved off prefix+shift+n, which creates a worktree workspace below.
-      new_workspace = "prefix+shift+e"
 
       # alt chords are avoided throughout: they are terminal-dependent and this
       # terminal is known to mis-deliver them as a lone escape.
@@ -238,11 +384,46 @@ in
       command = "${herd-wt}/bin/herd-wt"
 
       [[keys.command]]
-      key = "prefix+shift+l"
+      key = "prefix+f"
       type = "popup"
       command = "${pkgs.lazygit}/bin/lazygit"
       width = "90%"
       height = "90%"
+
+      # sesh for herdr: open workspaces, agents, zoxide and ~/src in one fuzzy
+      # picker. Enter on a directory reuses its workspace or creates one.
+      [[keys.command]]
+      key = "prefix+o"
+      type = "plugin_action"
+      command = "herdr-navigator.open"
+
+      # tmux's prefix+L: back to the previous workspace.
+      [[keys.command]]
+      key = "prefix+shift+b"
+      type = "plugin_action"
+      command = "herdr-navigator.jump-back"
+
+      # vim-tmux-navigator for herdr. Neovim needs the herdr-nvim-nav plugin
+      # (nvim/.config/nvim/lua/plugins/small_plugins.lua) for the other half.
+      [[keys.command]]
+      key = "ctrl+h"
+      type = "plugin_action"
+      command = "herdr-nvim-nav.left"
+
+      [[keys.command]]
+      key = "ctrl+j"
+      type = "plugin_action"
+      command = "herdr-nvim-nav.down"
+
+      [[keys.command]]
+      key = "ctrl+k"
+      type = "plugin_action"
+      command = "herdr-nvim-nav.up"
+
+      [[keys.command]]
+      key = "ctrl+l"
+      type = "plugin_action"
+      command = "herdr-nvim-nav.right"
     '';
   };
 }

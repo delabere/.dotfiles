@@ -56,15 +56,26 @@ return {
     },
   },
 
-  -- navigate between other tmux panes
+  -- ctrl+hjkl across nvim splits and the surrounding multiplexer: herdr panes
+  -- under herdr, tmux panes under tmux (detected from $TMUX). The herdr half is
+  -- the herdr-nvim-nav plugin linked by users/modules/herdr.nix.
+  -- Not lazy: it marks the pane as nvim's on startup, so herdr knows to forward
+  -- the very first ctrl+hjkl here instead of switching panes.
   {
-    "christoomey/vim-tmux-navigator",
-    keys = {
-      { "<C-h>", "<C-U>TmuxNavigateRight<cr>", desc = "Tmux Navigate Right" },
-      { "<C-k>", "<C-U>TmuxNavigateUp<cr>", desc = "Tmux Navigate Up" },
-      { "<C-j>", "<C-U>TmuxNavigateDown<cr>", desc = "Tmux Navigate Down" },
-      { "<C-l>", "<C-U>TmuxNavigateLeft<cr>", desc = "Tmux Navigate Left" },
+    "aimdevlee/herdr-nvim-nav",
+    lazy = false,
+    dependencies = {
+      {
+        "christoomey/vim-tmux-navigator",
+        init = function()
+          -- herdr-nvim-nav owns the mappings and calls TmuxNavigate* itself
+          vim.g.tmux_navigator_no_mappings = 1
+        end,
+      },
     },
+    config = function()
+      require("herdr-nvim-nav").setup()
+    end,
   },
 
   -- { "tpope/vim-surround" },
