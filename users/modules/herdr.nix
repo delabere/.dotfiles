@@ -178,6 +178,12 @@ let
       self="$0"
       projects_root="$HOME/src"
       log="''${XDG_CACHE_HOME:-$HOME/.cache}/herdr/herd-sesh.log"
+
+      # Catppuccin Mocha, the same palette as herdr's own dialogs
+      blue=$'\033[38;2;137;180;250m'
+      mauve=$'\033[38;2;203;166;247m'
+      dim=$'\033[38;2;108;112;134m'
+      reset=$'\033[0m'
       mkdir -p "$(dirname "$log")"
 
       # Shows $HOME as ~ (display only).
@@ -220,18 +226,18 @@ let
           [ -n "$path" ] && seen["$path"]=1
           case "$which" in all | open) ;; *) continue ;; esac
           here=""
-          [ "$focused" = true ] && here=$' \033[2m(here)\033[0m'
+          [ "$focused" = true ] && here=" $dim(here)$reset"
           if [ "$linked" = true ]; then
-            printf '\033[35m⎇\033[0m %s \033[2m›\033[0m %s%s\topen\t%s\n' "$repo" "$label" "$here" "$id"
+            printf '%s⎇%s %s %s›%s %s%s\topen\t%s\n' "$mauve" "$reset" "$repo" "$dim" "$reset" "$label" "$here" "$id"
           else
-            printf '\033[34m●\033[0m %s%s\topen\t%s\n' "$label" "$here" "$id"
+            printf '%s●%s %s%s\topen\t%s\n' "$blue" "$reset" "$label" "$here" "$id"
           fi
         done < <(open_workspaces)
 
         dir_row() {
           [ -z "''${seen["$1"]:-}" ] || return 0
           seen["$1"]=1
-          printf '\033[2m○\033[0m %s\tdir\t%s\n' "$(tilde "$1")" "$1"
+          printf '%s○%s %s\tdir\t%s\n' "$dim" "$reset" "$(tilde "$1")" "$1"
         }
         case "$which" in all | zoxide)
           while IFS= read -r d; do dir_row "$d"; done < <(zoxide query -l 2>/dev/null) ;;
@@ -266,14 +272,16 @@ let
         pick)
           sel=$(list all | fzf --ansi --delimiter=$'\t' --with-nth=1 --nth=1 \
             --tiebreak=index --no-scrollbar --info=inline-right \
-            --border=none --prompt '⚡  ' \
+            --border=none --no-separator --prompt '❯ ' --pointer '▌' \
+            --color 'bg:#181825,bg+:#313244,fg:#a6adc8,fg+:#cdd6f4,hl:#f38ba8,hl+:#f38ba8' \
+            --color 'header:#6c7086,info:#6c7086,prompt:#cba6f7,pointer:#cba6f7,marker:#b4befe,spinner:#f5e0dc,gutter:#181825' \
             --header '^a all  ^t open  ^g projects  ^x zoxide  ^f find  ^d close' \
             --bind 'tab:down,btab:up' \
-            --bind "ctrl-a:change-prompt(⚡  )+reload($self list all)" \
-            --bind "ctrl-t:change-prompt(●  )+reload($self list open)" \
-            --bind "ctrl-g:change-prompt(  )+reload($self list projects)" \
-            --bind "ctrl-x:change-prompt(○  )+reload($self list zoxide)" \
-            --bind "ctrl-f:change-prompt(🔎  )+reload($self list find)" \
+            --bind "ctrl-a:change-prompt(❯ )+reload($self list all)" \
+            --bind "ctrl-t:change-prompt(open ❯ )+reload($self list open)" \
+            --bind "ctrl-g:change-prompt(projects ❯ )+reload($self list projects)" \
+            --bind "ctrl-x:change-prompt(zoxide ❯ )+reload($self list zoxide)" \
+            --bind "ctrl-f:change-prompt(find ❯ )+reload($self list find)" \
             --bind "ctrl-d:execute-silent($self close {2} {3})+reload($self list all)") || exit 0
           IFS=$'\t' read -r _ kind target <<<"$sel"
           go "$kind" "$target"
