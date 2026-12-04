@@ -2,6 +2,11 @@
 -- Default keymaps that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/keymaps.lua
 -- Add any additional keymaps here
 
+-- ctrl+hjkl across nvim splits and herdr/tmux panes (plugin spec in
+-- lua/plugins/small_plugins.lua). Set up here because this file loads after
+-- LazyVim's defaults, which bind <C-hjkl> to plain window moves.
+require("herdr-nvim-nav").setup()
+
 -- lets you use 'kj' instead of <Esc>
 vim.keymap.set("i", "kj", "<Esc>")
 

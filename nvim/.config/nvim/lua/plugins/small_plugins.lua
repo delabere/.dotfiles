@@ -59,8 +59,8 @@ return {
   -- ctrl+hjkl across nvim splits and the surrounding multiplexer: herdr panes
   -- under herdr, tmux panes under tmux (detected from $TMUX). The herdr half is
   -- the herdr-nvim-nav plugin linked by users/modules/herdr.nix.
-  -- Not lazy: it marks the pane as nvim's on startup, so herdr knows to forward
-  -- the very first ctrl+hjkl here instead of switching panes.
+  -- setup() runs from lua/config/keymaps.lua, not here: LazyVim maps <C-hjkl>
+  -- to plain window moves after plugins load, which would override it.
   {
     "aimdevlee/herdr-nvim-nav",
     lazy = false,
@@ -73,9 +73,6 @@ return {
         end,
       },
     },
-    config = function()
-      require("herdr-nvim-nav").setup()
-    end,
   },
 
   -- { "tpope/vim-surround" },

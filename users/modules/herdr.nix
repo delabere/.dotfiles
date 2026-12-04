@@ -312,6 +312,10 @@ in
       # Theme/UI changes: switch && herdr server reload-config
       # Prefix/keybinding changes: switch && herd --restart
 
+      # Skip first-run setup. herdr would write this itself, but the file is
+      # read-only (it lives in the Nix store).
+      onboarding = false
+
       [theme]
       # catppuccin, terminal, tokyo-night, dracula, nord, gruvbox, one-dark,
       # solarized, kanagawa, rose-pine, vesper
