@@ -145,7 +145,8 @@ in
     script = common + ''
       key=${home}/.ssh/dotfiles_deploy
       [ -f "$key" ] || as_hermes ssh-keygen -q -t ed25519 -N "" -C "hermes@brain dotfiles" -f "$key"
-      printf 'Host github.com\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$key" > ${home}/.ssh/config
+      # github-wand: the wand repo's own deploy key (services/hermes-hubdeploy.nix).
+      printf 'Host github.com\n  IdentityFile %s\n  IdentitiesOnly yes\nHost github-wand\n  HostName github.com\n  IdentityFile %s/.ssh/wand_deploy\n  IdentitiesOnly yes\n' "$key" "${home}" > ${home}/.ssh/config
       chown hermes:hermes ${home}/.ssh/config
       if [ ! -d ${repo}/.git ]; then
         as_hermes git clone -q ${remote} ${repo} || { echo "clone failed (is the deploy key added?)"; exit 0; }

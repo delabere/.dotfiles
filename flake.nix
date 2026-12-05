@@ -19,6 +19,17 @@
       url = "github:raine/workmux";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # vim-tmux-navigator for herdr: ctrl+hjkl across herdr panes and nvim splits
+    # (users/modules/herdr.nix builds the C action and links the plugin)
+    herdr-nvim-nav = {
+      url = "github:aimdevlee/herdr-nvim-nav";
+      flake = false;
+    };
+    # sesh for herdr: one picker over open workspaces, zoxide and project dirs
+    herdr-navigator = {
+      url = "github:thanhdat77/herdr-navigator/v0.3.6";
+      flake = false;
+    };
     flake-utils = {
       url = "github:numtide/flake-utils";
     };
@@ -93,6 +104,15 @@
               home-manager.useUserPackages = true;
               home-manager.users.delabere = import ./users/delabere.nix;
               home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+            }
+            {
+              # Trying herdr as the main multiplexer on the Mac only; brain and
+              # work stay on tmux until this has been lived with for a while.
+              # Roll back by deleting this block.
+              home-manager.users.delabere.tools.herdr = {
+                enable = true;
+                primary = true;
+              };
             }
           ] ++ extra;
         };

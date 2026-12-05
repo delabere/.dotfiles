@@ -1,0 +1,202 @@
+{
+ "_source": "herdr-navigator v0.3.6 src/theme.rs, which mirrors herdr's built-in themes",
+ "aliases": {
+  "catppuccin": "catppuccin",
+  "catppuccinmocha": "catppuccin",
+  "catppuccinlatte": "catppuccin_latte",
+  "latte": "catppuccin_latte",
+  "light": "catppuccin_latte",
+  "tokyonight": "tokyo_night",
+  "tokyonightday": "tokyo_night_day",
+  "tokyoday": "tokyo_night_day",
+  "dracula": "dracula",
+  "nord": "nord",
+  "gruvbox": "gruvbox",
+  "gruvboxdark": "gruvbox",
+  "gruvboxlight": "gruvbox_light",
+  "onedark": "one_dark",
+  "onelight": "one_light",
+  "solarized": "solarized",
+  "solarizeddark": "solarized",
+  "solarizedlight": "solarized_light",
+  "kanagawa": "kanagawa",
+  "kanagawalotus": "kanagawa_lotus",
+  "lotus": "kanagawa_lotus",
+  "rosepine": "rose_pine",
+  "rosepinedawn": "rose_pine_dawn",
+  "dawn": "rose_pine_dawn",
+  "vesper": "vesper"
+ },
+ "themes": {
+  "catppuccin": {
+   "panel_bg": "#181825",
+   "surface0": "#313244",
+   "text": "#cdd6f4",
+   "subtext0": "#a6adc8",
+   "overlay0": "#6c7086",
+   "mauve": "#cba6f7",
+   "blue": "#89b4fa",
+   "red": "#f38ba8"
+  },
+  "catppuccin_latte": {
+   "panel_bg": "#eff1f5",
+   "surface0": "#ccd0da",
+   "text": "#4c4f69",
+   "subtext0": "#6c6f85",
+   "overlay0": "#9ca0b0",
+   "mauve": "#8839ef",
+   "blue": "#1e66f5",
+   "red": "#d20f39"
+  },
+  "dracula": {
+   "panel_bg": "#282a36",
+   "surface0": "#44475a",
+   "text": "#f8f8f2",
+   "subtext0": "#d2d2dc",
+   "overlay0": "#6272a4",
+   "mauve": "#ff79c6",
+   "blue": "#8be9fd",
+   "red": "#ff5555"
+  },
+  "gruvbox": {
+   "panel_bg": "#282828",
+   "surface0": "#3c3836",
+   "text": "#ebdbb2",
+   "subtext0": "#d5c4a1",
+   "overlay0": "#928374",
+   "mauve": "#d3869b",
+   "blue": "#83a598",
+   "red": "#fb4934"
+  },
+  "gruvbox_light": {
+   "panel_bg": "#fbf1c7",
+   "surface0": "#ebdbb2",
+   "text": "#3c3836",
+   "subtext0": "#504945",
+   "overlay0": "#928374",
+   "mauve": "#8f3f71",
+   "blue": "#076678",
+   "red": "#9d0006"
+  },
+  "kanagawa": {
+   "panel_bg": "#1f1f28",
+   "surface0": "#2a2a37",
+   "text": "#dcd7ba",
+   "subtext0": "#c8c3aa",
+   "overlay0": "#727169",
+   "mauve": "#957fb8",
+   "blue": "#7e9cd8",
+   "red": "#c34043"
+  },
+  "kanagawa_lotus": {
+   "panel_bg": "#f2ecbc",
+   "surface0": "#dcd5ac",
+   "text": "#545464",
+   "subtext0": "#43436c",
+   "overlay0": "#a09cac",
+   "mauve": "#624c83",
+   "blue": "#4d699b",
+   "red": "#c84053"
+  },
+  "nord": {
+   "panel_bg": "#2e3440",
+   "surface0": "#3b4252",
+   "text": "#eceff4",
+   "subtext0": "#d8dee9",
+   "overlay0": "#4c566a",
+   "mauve": "#b48ead",
+   "blue": "#81a1c1",
+   "red": "#bf616a"
+  },
+  "one_dark": {
+   "panel_bg": "#282c34",
+   "surface0": "#2c313a",
+   "text": "#abb2bf",
+   "subtext0": "#969ca8",
+   "overlay0": "#5c6370",
+   "mauve": "#c678dd",
+   "blue": "#61afef",
+   "red": "#e06c75"
+  },
+  "one_light": {
+   "panel_bg": "#fafafa",
+   "surface0": "#f0f0f1",
+   "text": "#383a42",
+   "subtext0": "#686b77",
+   "overlay0": "#a0a1a7",
+   "mauve": "#a626a4",
+   "blue": "#4078f2",
+   "red": "#e45649"
+  },
+  "rose_pine": {
+   "panel_bg": "#191724",
+   "surface0": "#1f1d2e",
+   "text": "#e0def4",
+   "subtext0": "#c8c5dc",
+   "overlay0": "#6e6a86",
+   "mauve": "#c4a7e7",
+   "blue": "#31748f",
+   "red": "#eb6f92"
+  },
+  "rose_pine_dawn": {
+   "panel_bg": "#faf4ed",
+   "surface0": "#f2e9e1",
+   "text": "#464261",
+   "subtext0": "#797593",
+   "overlay0": "#9893a5",
+   "mauve": "#907aa9",
+   "blue": "#286983",
+   "red": "#b4637a"
+  },
+  "solarized": {
+   "panel_bg": "#002b36",
+   "surface0": "#073642",
+   "text": "#93a1a1",
+   "subtext0": "#839496",
+   "overlay0": "#586e75",
+   "mauve": "#d33682",
+   "blue": "#268bd2",
+   "red": "#dc322f"
+  },
+  "solarized_light": {
+   "panel_bg": "#fdf6e3",
+   "surface0": "#eee8d5",
+   "text": "#657b83",
+   "subtext0": "#839496",
+   "overlay0": "#93a1a1",
+   "mauve": "#d33682",
+   "blue": "#268bd2",
+   "red": "#dc322f"
+  },
+  "tokyo_night": {
+   "panel_bg": "#1a1b26",
+   "surface0": "#24283b",
+   "text": "#c0caf5",
+   "subtext0": "#a9b1d6",
+   "overlay0": "#565f89",
+   "mauve": "#bb9af7",
+   "blue": "#7aa2f7",
+   "red": "#f7768e"
+  },
+  "tokyo_night_day": {
+   "panel_bg": "#e1e2e7",
+   "surface0": "#c4c8da",
+   "text": "#3760bf",
+   "subtext0": "#6172b0",
+   "overlay0": "#8990b3",
+   "mauve": "#7847bd",
+   "blue": "#2e7de9",
+   "red": "#f52a65"
+  },
+  "vesper": {
+   "panel_bg": "#1a1a1a",
+   "surface0": "#232323",
+   "text": "#ffffff",
+   "subtext0": "#a0a0a0",
+   "overlay0": "#5c5c5c",
+   "mauve": "#ffd1a8",
+   "blue": "#b0b0b0",
+   "red": "#ff8080"
+  }
+ }
+}
