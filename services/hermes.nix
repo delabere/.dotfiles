@@ -1,7 +1,9 @@
 { config, lib, pkgs, ... }:
 
-# Hermes Agent (https://github.com/NousResearch/hermes-agent), on trial as the
-# Telegram assistant alongside Vellum. The module comes from the hermes-agent
+# Hermes Agent (https://github.com/NousResearch/hermes-agent) - "Brian", Jack's
+# assistant. Jack talks to him from the wand app and the stick, through the API
+# server (wand-hub is its one client); Telegram is switched off below. The
+# module comes from the hermes-agent
 # flake input (pinned to a release tag in flake.nix: Nix support upstream is
 # "best effort", so upgrade by bumping the tag deliberately).
 #
@@ -130,8 +132,10 @@ in
     enable = true;
     addToSystemPackages = true;
     environmentFiles = [ config.age.secrets.hermes-env.path ];
-    # Where cron results and cross-platform messages go: Jack's DM with the
-    # bot. (`/sethome` writes this to .env, which activation rewrites.)
+    # Kept for the deploy service's approval messages (hermes-selfdeploy.nix
+    # sends them through the Bot API directly) and so switching Telegram back
+    # on finds the same home channel. (`/sethome` writes this to .env, which
+    # activation rewrites.)
     environment.TELEGRAM_HOME_CHANNEL = "6212723587";
     # The wand (~/src/wand) talks to Brian through the API server, on loopback
     # only; wand-hub is its one client. API_SERVER_KEY is in hermes-env.age
@@ -302,8 +306,16 @@ in
         local.unload_after_idle_seconds = 600;
       };
 
+      # Telegram is switched off: Jack talks to Brian in the wand app, and the
+      # hub already brings every scheduled run and alert into it, so the bot
+      # was only a duplicate. The credentials stay in .env and the settings
+      # below stay here, so turning it back on is this one line (an explicit
+      # `enabled: false` beats credentials found in the environment).
+      platforms.telegram.enabled = false;
+
       # Telegram: stream replies as they're written, 👀/✅/❌ reactions while
-      # working, and keep the model's reasoning out of the chat.
+      # working, and keep the model's reasoning out of the chat. (Kept for
+      # when Telegram is switched back on.)
       streaming.enabled = true;
       telegram.reactions = true;
       display = {
