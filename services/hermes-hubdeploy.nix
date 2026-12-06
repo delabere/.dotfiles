@@ -202,6 +202,10 @@ in
   };
   systemd.services.hermes-hubdeploy-approve = {
     description = "Deploy, reject or roll back Brian's change to the wand hub, as the Wand app asked";
+    # It runs the switch: if the switch stopped it (as it does any unit whose
+    # definition changed), the switch would stop partway, leaving brain on the
+    # old build with services stopped (2026-12-05, Brian down for hours).
+    restartIfChanged = false;
     path = tools;
     serviceConfig.Type = "oneshot";
     serviceConfig.TimeoutStartSec = "45min";
