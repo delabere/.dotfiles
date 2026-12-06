@@ -90,14 +90,18 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
 
 ## Phase 3: home-manager inside nix-darwin
 
-- [ ] Add `home-manager.darwinModules.home-manager` to `darwinConfigurations.work` with
-      `users.jackrickards = import ./users/work.nix`, `extraSpecialArgs` matching
-      `mkHomeManagerConfig` (`inputs`, `brag`, `name = "work"`)
-- [ ] Build, compare the home-manager generation with the standalone one (should match)
-- [ ] Switch (admin); then remove the standalone profile entry (`nix profile list`,
-      `nix profile remove home-manager-path`) so packages come from
-      `/etc/profiles/per-user/jackrickards`
-- [ ] `switch` script (`users/modules/shell/base.nix`): darwin-rebuild for work too
+- [x] Add `home-manager.darwinModules.home-manager` to `darwinConfigurations.work` with
+      `users.jackrickards = import ./users/work.nix`. Our `name` special arg clashed with
+      home-manager's own `name` (the username), invisible on personal where both are
+      "delabere": renamed to `profileName` everywhere (personal and brain drvPaths unchanged)
+- [x] Build, compare with the standalone generation: same managed files and binaries
+      (minus the standalone `home-manager` CLI); only store paths differ, and fonts move
+      from `~/.nix-profile` to `/etc/profiles/per-user/jackrickards`
+- [ ] Switch (admin): `sudo darwin-rebuild switch --flake ~/.dotfiles#work`
+- [ ] Straight after: `nix profile remove home-manager-path`. PATH puts `~/.nix-profile/bin`
+      before `/etc/profiles/per-user/$USER/bin`, so the stale standalone packages would
+      shadow the new ones
+- [x] `switch` script (`users/modules/shell/base.nix`): darwin-rebuild for work too (`darwinHost` map)
 - [ ] Keep `apps.switch.work` working as a fallback until this has been lived with
 
 ## Phase 4: shared darwin config
@@ -117,3 +121,4 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
 - 2026-12-06: plan written, branch `nix-darwin-work` (stacked on `nvim-refresh` → `herdr-work`).
 - 2026-12-06: Phase 1 built; /etc and nix backups in ~/nix-darwin-backup/. `brew bundle dump` auto-updated Homebrew (should have set HOMEBREW_NO_AUTO_UPDATE=1).
 - 2026-12-06: first nix-darwin switch done by Jack; verified from a fresh login shell.
+- 2026-12-06: Monzo's Munki Go preferred over Nix go at work. Phase 3 built and compared.

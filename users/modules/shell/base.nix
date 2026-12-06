@@ -1,15 +1,18 @@
 { pkgs
-, name
+, profileName
 , config
 , ...
 }:
 let
+  # Profiles that run on nix-darwin, and their darwinConfigurations name.
+  darwinHost = { delabere = "Mac"; work = "work"; }.${profileName} or null;
+
   switch = pkgs.writeShellScriptBin "switch" (
-    if pkgs.stdenv.hostPlatform.isDarwin && name == "delabere" then ''
-      system=$(nix build --no-link --print-out-paths ~/.dotfiles#darwinConfigurations.Mac.system) \
-        && sudo "$system/sw/bin/darwin-rebuild" switch --flake ~/.dotfiles#Mac
+    if pkgs.stdenv.hostPlatform.isDarwin && darwinHost != null then ''
+      system=$(nix build --no-link --print-out-paths ~/.dotfiles#darwinConfigurations.${darwinHost}.system) \
+        && sudo "$system/sw/bin/darwin-rebuild" switch --flake ~/.dotfiles#${darwinHost}
     '' else ''
-      nix run ~/.dotfiles#switch.${name}
+      nix run ~/.dotfiles#switch.${profileName}
     ''
   );
 
@@ -45,7 +48,7 @@ let
   };
 
   switch-remote = pkgs.writeShellScriptBin "switch-remote" ''
-    nix run github:delabere/.dotfiles#switch.${name} --refresh
+    nix run github:delabere/.dotfiles#switch.${profileName} --refresh
   '';
 
   todo = pkgs.writeShellScriptBin "todo" ''
@@ -74,7 +77,7 @@ let
     todo
     note
     learnit
-  ] ++ pkgs.lib.optional (pkgs.stdenv.hostPlatform.isDarwin && name == "delabere") build-brain;
+  ] ++ pkgs.lib.optional (pkgs.stdenv.hostPlatform.isDarwin && profileName == "delabere") build-brain;
 
   mkOption = pkgs.lib.mkOption;
   types = pkgs.lib.types;

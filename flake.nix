@@ -103,7 +103,7 @@
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
               home-manager.users.delabere = import ./users/delabere.nix;
-              home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+              home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
             }
             {
               # Trying herdr as the main multiplexer on the Mac only; brain and
@@ -134,7 +134,8 @@
               ];
 
               extraSpecialArgs = {
-                inherit inputs name brag;
+                inherit inputs brag;
+                profileName = name;
               };
             };
           homeConfigurations = {
@@ -172,7 +173,7 @@
                 home-manager.useGlobalPkgs = true;
                 home-manager.useUserPackages = true;
                 home-manager.users.delabere = import ./users/delabere.nix;
-                home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+                home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
               }
             ];
           };
@@ -195,7 +196,7 @@
                 home-manager.useGlobalPkgs = true;
                 home-manager.useUserPackages = true;
                 home-manager.users.delabere = import ./users/delabere.nix;
-                home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+                home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
               }
             ];
           };
@@ -226,9 +227,14 @@
           specialArgs = { inherit inputs; };
           modules = [
             ./darwin/work.nix
+            home-manager.darwinModules.home-manager
             {
               nixpkgs.config.allowUnfree = true;
               nixpkgs.overlays = [ (import ./overlay.nix inputs) ];
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.users.jackrickards = import ./users/work.nix;
+              home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "work"; };
             }
           ];
         };
