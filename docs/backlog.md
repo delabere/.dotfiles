@@ -14,22 +14,6 @@ How notes work across machines and tools. Facts from 2026-12-06:
   (`services/notes-git.nix`).
 - `shell/base.nix` has `todo`, `note` and `learnit` helpers.
 
-## Work Mac on nix-darwin
-
-The work Mac uses standalone home-manager (`nix run .#switch.work`); the personal
-Mac uses nix-darwin (`darwinConfigurations.Mac` in `flake.nix`, `switch` wraps
-`darwin-rebuild`). Move work onto nix-darwin too, so both Macs share system
-settings (Touch ID sudo, nix gc, nix settings) and home-manager runs as a
-nix-darwin module. Check first what Monzo's device management allows to change
-at system level.
-
 ## herdr worktree flows and layouts
 
 Phase 3 in `docs/herdr-work-plan.md`, built on Monzo's `worktree` CLI.
-
-## herdr: minimap while zoomed
-
-When a pane is zoomed (`prefix+m`) and ctrl+hjkl moves between panes, show a
-small minimap in a corner: the workspace's pane layout with the current pane
-highlighted, so it's clear where you are while only one pane is visible.
-Not explored yet (idea from 2026-12-06).
