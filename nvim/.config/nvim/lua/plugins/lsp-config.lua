@@ -1,4 +1,3 @@
-local lspconfig = require("lspconfig")
 local path = require("plenary.path")
 local helpers = require("config.helpers")
 
@@ -24,6 +23,15 @@ end
 
 return {
   {
+    "neovim/nvim-lspconfig",
+    opts = {
+      servers = {
+        -- fetch missing flake inputs without stopping to ask on every nix file
+        nil_ls = { settings = { ["nil"] = { nix = { flake = { autoArchive = true } } } } },
+      },
+    },
+  },
+  {
     dir = "~",
     enabled = path:new(os.getenv("HOME") .. "/src/github.com/monzo/wearedev"):exists(),
     config = function()
@@ -32,7 +40,7 @@ return {
         cmd = { "env", "GO111MODULE=off", "gopls", "-remote=auto" },
         -- cmd = { "env", "GO111MODULE=off", "gopls", "-remote=auto", "-rpc.trace", "serve", "--debug=localhost:6060" },
         root_dir = helpers.service_root_dir_lsp,
-        filetypes = { "go", "yml" },
+        filetypes = { "go" },
       })
 
       -- vim.lsp.config("protols", {

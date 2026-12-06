@@ -253,6 +253,9 @@ in
     delve
     difftastic
     nixpkgs-fmt
+    # nix LSP and linter, used by LazyVim's nix extra
+    nil
+    statix
     isort
     lua-language-server
     # nodejs_20
