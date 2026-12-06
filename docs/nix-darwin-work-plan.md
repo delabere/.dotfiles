@@ -111,8 +111,17 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
 
 - [ ] Factor the personal `mkMac` block into a shared darwin module + per-machine bits
       (Determinate vs upstream Nix, user, extras). Personal drvPath unchanged
-- [ ] Shared candidates: Touch ID sudo (`security.pam.services.sudo_local`), macOS defaults
-- [ ] Homebrew via nix-darwin, `cleanup = "none"` at first; per-machine cask lists
+- [x] `darwin/common.nix`: Touch ID sudo with reattach, used by both Macs (personal drvPath unchanged).
+      `/etc/pam.d/sudo` includes `sudo_local`; reattach is optional and pam_tid sufficient, so the
+      password stays the fallback. First switch with it: keep a `sudo -s` tab open until `sudo -v` works
+- [ ] macOS defaults (shared)
+- [x] Homebrew via nix-darwin on work: `cleanup = "none"`, no auto-update/upgrade; casks
+      `alfred@5` (licence is per major version) and `android-studio`, picked by Jack from an audit
+      of user-owned apps with casks (also offered: GoLand, Proxyman, Logi Options+, declined).
+      Munki-managed apps stay off the list. One-time takeover before the switch, as admin:
+      `HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask --adopt alfred@5 android-studio`
+      (if adopt refuses because versions differ: quit the app, `--force` instead)
+- [ ] Declare the 18 casks already installed via Homebrew (ask Jack per cask; some look personal)
 
 ## Open questions
 
@@ -126,3 +135,4 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
 - 2026-12-06: first nix-darwin switch done by Jack; verified from a fresh login shell.
 - 2026-12-06: Monzo's Munki Go preferred over Nix go at work. Phase 3 built and compared.
 - 2026-12-06: Phase 3 switched (system z3x2…); home-manager now runs inside nix-darwin on work.
+- 2026-12-06: Touch ID shared module and Homebrew (alfred@5, android-studio) committed; awaiting takeover + switch.

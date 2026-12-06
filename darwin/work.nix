@@ -23,4 +23,20 @@
     done
     export PATH
   '';
+
+  # Only casks listed here are managed; everything else Homebrew has stays as
+  # it is (cleanup = "none" never uninstalls), and Munki-managed apps stay off
+  # this list so the two don't fight over updates.
+  homebrew = {
+    enable = true;
+    onActivation = {
+      autoUpdate = false;
+      upgrade = false;
+      cleanup = "none";
+    };
+    casks = [
+      "alfred@5" # Powerpack licences are per major version
+      "android-studio"
+    ];
+  };
 }
