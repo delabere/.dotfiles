@@ -66,14 +66,20 @@ Before:
 - [ ] Open a fallback Terminal.app window running `/bin/bash --noprofile --norc`
 
 Switch:
-- [ ] Elevate with Privileges
+- [x] Elevate with Privileges
 - [x] ~~Rename /etc files~~ not needed: all known hashes, nix-darwin backs them up itself
-- [ ] First time (uses the locked nix-darwin, like the personal `switch` script):
+- [x] First time (uses the locked nix-darwin, like the personal `switch` script):
       `system=$(nix build --no-link --print-out-paths ~/.dotfiles#darwinConfigurations.work.system) && sudo "$system/sw/bin/darwin-rebuild" switch --flake ~/.dotfiles#work`
       Afterwards: `sudo darwin-rebuild switch --flake ~/.dotfiles#work`
 
 Check:
-- [ ] New iTerm tab: zsh starts, `nix --version`, `herdr`, `nvim`, `git`, `worktree`, `brew`, `go` all on PATH
+- [x] Fresh login shell: `nix`, `herdr`, `nvim`, `git`, `worktree`, `brew`, `go`, `darwin-rebuild`,
+      `lazygit`, `claude` all resolve. `/etc/{zshrc,zshenv,zprofile,bashrc}` → `/etc/static`,
+      originals at `/etc/*.before-nix-darwin`. `/run/current-system` = `h89qffz4…`
+- PATH order change (expected): path_helper used to put `/usr/bin` and `/etc/paths.d` ahead
+  of Nix; now Nix comes first. Resolution changes: `bash`/`sh` → Nix bash 5 (scripts with
+  `#!/bin/sh`/`#!/bin/bash` unaffected), `man`/`unzip`/`zip*` → home-manager's, `go`/`gofmt`
+  → Nix go (same 1.27.3 as `/usr/local/go` today). Open: keep Nix go or let Monzo's win
 - [ ] Home/End/Delete keys in zsh; history still saved
 - [ ] `darwin-rebuild --list-generations`
 - [ ] Jamf Self Service opens; Privileges still works
@@ -110,3 +116,4 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
 
 - 2026-12-06: plan written, branch `nix-darwin-work` (stacked on `nvim-refresh` → `herdr-work`).
 - 2026-12-06: Phase 1 built; /etc and nix backups in ~/nix-darwin-backup/. `brew bundle dump` auto-updated Homebrew (should have set HOMEBREW_NO_AUTO_UPDATE=1).
+- 2026-12-06: first nix-darwin switch done by Jack; verified from a fresh login shell.
