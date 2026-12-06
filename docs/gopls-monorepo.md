@@ -23,7 +23,7 @@ After the changes in this PR:
 | First start after a day's `git pull` | 93s / 155s | 29s / 160s (I'd expect about 20s to hover in a real checkout, see step 7) |
 | Restart in a worktree¹ | wrong results | 11–13s / 61–90s |
 | One service, main checkout | 1–3s / ~20s | unchanged |
-| One service, worktree¹ | wrong results | 11–16s / ~50s |
+| One service, worktree¹ | wrong results | 2s / 20s |
 | References to a widely used proto type | baseline | the same in every configuration |
 | RAM with two whole-repo Neovims open | not measured, but I worried about 2 × 15GB | 16–19GB peak and 8–15GB settled, in total |
 
@@ -38,7 +38,8 @@ Four changes make the difference:
 2. A wrapper around the `go` binary caches gopls's whole-repo `go list`. It
    replays the saved output for as long as every Go file's imports and the
    set of files stay the same. Function bodies don't affect `go list`, so most
-   starts skip the 60–175s listing.
+   starts skip the 60–175s listing. A session rooted at one service gets only
+   that service's packages and their dependencies.
 3. After a pull, the wrapper patches the saved output. It lists only the
    packages that changed and splices them in, which takes 1.5–7s against
    55–80s for a full listing. I checked the result against full listings over
@@ -289,7 +290,22 @@ sessions.
 
 In module mode, the one-service query and the whole-repo query are the same
 command from the same directory, so one cache entry per checkout serves both.
-With a hit, a one-service start in a worktree took 14–16s instead of 164s.
+With a hit, a one-service start took 9s to hover instead of 164s. Most of
+those 9s were gopls digesting the whole repo's package list just to use one
+service's worth of it.
+
+So for a session rooted below the module root, Neovim passes the root to the
+wrapper (through gopls's `env` setting), and the wrapper replays only the
+packages under it, their test variants and everything they import. That's the
+set a listing of `<root>/...` would print. For one service it cut the list
+from about 70,000 packages to 1,282, in 0.45s:
+
+| One service, module mode, cache hit | Hover | Idle | Peak RSS | CPU |
+|---|---|---|---|---|
+| whole listing replayed | 8.8–9.3s | 30s | 7.5–7.8GB | 68s |
+| only the service and its deps | 2.0–2.1s | 20s | 2.7–3.3GB | 13–15s |
+
+References within the service were the same in both.
 
 ## Step 5: limiting the goimports scan, which wasn't worth it
 
@@ -471,9 +487,9 @@ only when the work needs it.
 |---|---|---|
 | Start, main checkout | 1–3s (GOPATH mode) | 11–14s to respond, 55–72s to idle; 5–6s if the daemon is still running |
 | First start after a pull, main checkout | 1–3s | about 20s to respond, about 160s to idle |
-| Start, worktree | 11–16s (module mode, cached `go list`) | 11–13s to respond, 61–90s to idle |
+| Start, worktree | about 2s to respond, 20s to idle (module mode, cached `go list`) | 11–13s to respond, 61–90s to idle |
 | First start in a new worktree | about 3 minutes | 8–9 minutes of heavy CPU (501–514s cold in module mode), once per worktree |
-| RAM | 3–5GB (GOPATH), 7–9GB (module) | 6–20GB; a second session in the same daemon adds little |
+| RAM | about 3GB | 6–20GB; a second session in the same daemon adds little |
 | References and rename | within the service | across the repo |
 | Diagnostics | the service | every package in the repo |
 
