@@ -1,0 +1,65 @@
+#!/bin/bash
+# go, as seen by gopls. Sends gopls's whole-workspace `go list` (run from the
+# root of a git checkout) to golistcache, which replays it while the package
+# graph is unchanged. Every other go command runs the real go untouched.
+set -u
+self_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+
+find_real_go() {
+  local IFS=: d
+  for d in $PATH; do
+    [[ -n "$d" && -x "$d/go" ]] || continue
+    [[ "$(cd "$d" 2>/dev/null && pwd -P)" == "$self_dir" ]] && continue
+    echo "$d/go"
+    return 0
+  done
+  return 1
+}
+real_go=${GOLIST_CACHE_REAL_GO:-$(find_real_go)} || {
+  echo "gopls go wrapper: no go on PATH" >&2
+  exit 127
+}
+
+is_workspace_list() {
+  [[ "${1:-}" == list ]] || return 1
+  local a deps=0 wild=0
+  for a in "$@"; do
+    case "$a" in
+      -deps | -deps=true) deps=1 ;;
+      -overlay=* | -modfile=*) return 1 ;; # temp-file args: never the same twice
+      *...) wild=1 ;;
+    esac
+  done
+  ((deps && wild))
+}
+
+if ! is_workspace_list "$@" || [[ "$(pwd -P)" != "$(git rev-parse --show-toplevel 2>/dev/null)" ]]; then
+  exec "$real_go" "$@"
+fi
+
+src_dir=$self_dir/../golistcache
+# Same place as the helper's os.UserCacheDir.
+if [[ "$(uname)" == Darwin ]]; then
+  cache_root=${GOLIST_CACHE_DIR:-$HOME/Library/Caches/gopls-golist}
+else
+  cache_root=${GOLIST_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/gopls-golist}
+fi
+sources=("$src_dir/go.mod")
+for f in "$src_dir"/*.go; do
+  [[ "$f" == *_test.go ]] || sources+=("$f")
+done
+bin=$cache_root/bin/golistcache-$(cat "${sources[@]}" | shasum -a 256 | cut -c1-16)
+if [[ ! -x "$bin" ]]; then
+  mkdir -p "$cache_root/bin"
+  tmp_bin=$(mktemp "$cache_root/bin/build.XXXXXX")
+  if build_out=$(cd "$src_dir" && env -u GOFLAGS -u GO111MODULE -u GOOS -u GOARCH -u GOWORK CGO_ENABLED=0 \
+    "$real_go" build -o "$tmp_bin" . 2>&1); then
+    mv "$tmp_bin" "$bin"
+    find "$cache_root/bin" -name 'golistcache-*' ! -path "$bin" -delete
+  else
+    rm -f "$tmp_bin"
+    printf '%s building golistcache failed:\n%s\n' "$(date '+%F %T')" "$build_out" >>"${GOLIST_CACHE_LOG:-$cache_root/log}"
+    exec "$real_go" "$@"
+  fi
+fi
+GOLIST_CACHE_REAL_GO=$real_go exec "$bin" "$@"
