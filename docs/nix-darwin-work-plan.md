@@ -119,8 +119,11 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
       `alfred@5` (licence is per major version) and `android-studio`, picked by Jack from an audit
       of user-owned apps with casks (also offered: GoLand, Proxyman, Logi Options+, declined).
       Munki-managed apps stay off the list. One-time takeover before the switch, as admin:
-      `HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask --adopt alfred@5 android-studio`
-      (if adopt refuses because versions differ: quit the app, `--force` instead)
+      `HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask --adopt alfred@5 android-studio`.
+      Done: Alfred adopted (5.8.2). Android Studio's adopt failed with `chgrp: Operation not
+      permitted` (macOS App Management protection: the terminal may not modify another app's
+      bundle); fix was trashing the old app in Finder, then a clean cask install (2026.2).
+      A failed `brew bundle` doesn't abort the rest of the nix-darwin activation
 - [ ] Declare the 18 casks already installed via Homebrew (ask Jack per cask; some look personal)
 
 ## Open questions
@@ -136,3 +139,4 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
 - 2026-12-06: Monzo's Munki Go preferred over Nix go at work. Phase 3 built and compared.
 - 2026-12-06: Phase 3 switched (system z3x2…); home-manager now runs inside nix-darwin on work.
 - 2026-12-06: Touch ID shared module and Homebrew (alfred@5, android-studio) committed; awaiting takeover + switch.
+- 2026-12-06: Touch ID live; alfred@5 and android-studio now Homebrew-managed via nix-darwin.
