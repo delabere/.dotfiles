@@ -97,11 +97,14 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
 - [x] Build, compare with the standalone generation: same managed files and binaries
       (minus the standalone `home-manager` CLI); only store paths differ, and fonts move
       from `~/.nix-profile` to `/etc/profiles/per-user/jackrickards`
-- [ ] Switch (admin): `sudo darwin-rebuild switch --flake ~/.dotfiles#work`
-- [ ] Straight after: `nix profile remove home-manager-path`. PATH puts `~/.nix-profile/bin`
+- [x] Switch (admin): `sudo darwin-rebuild switch --flake ~/.dotfiles#work` (must run in a real terminal: `!` in Claude Code has no tty for sudo)
+- [x] ~~Straight after: `nix profile remove home-manager-path`~~ home-manager removed it itself. PATH puts `~/.nix-profile/bin`
       before `/etc/profiles/per-user/$USER/bin`, so the stale standalone packages would
       shadow the new ones
 - [x] `switch` script (`users/modules/shell/base.nix`): darwin-rebuild for work too (`darwinHost` map)
+- [x] Verified from a fresh login shell: packages from `/etc/profiles/per-user/jackrickards`,
+      `go` from `/usr/local/go`, herdr plugins linked, iTerm "Nix" profile default, HM nix-gc agent loaded.
+      Already-open shells print "no such file: ~/.nix-profile/bin/starship" until restarted (`exec zsh`)
 - [ ] Keep `apps.switch.work` working as a fallback until this has been lived with
 
 ## Phase 4: shared darwin config
@@ -122,3 +125,4 @@ files and run nix-darwin's uninstaller (`nix run github:LnL7/nix-darwin#darwin-u
 - 2026-12-06: Phase 1 built; /etc and nix backups in ~/nix-darwin-backup/. `brew bundle dump` auto-updated Homebrew (should have set HOMEBREW_NO_AUTO_UPDATE=1).
 - 2026-12-06: first nix-darwin switch done by Jack; verified from a fresh login shell.
 - 2026-12-06: Monzo's Munki Go preferred over Nix go at work. Phase 3 built and compared.
+- 2026-12-06: Phase 3 switched (system z3x2…); home-manager now runs inside nix-darwin on work.
