@@ -26,12 +26,6 @@ vim.keymap.set(
   { noremap = true, silent = true, desc = "ProtoDefinition" }
 )
 
--- No more Arrow Keys, deal with it
-vim.keymap.set("n", "<Up>", "<NOP>")
-vim.keymap.set("n", "<Down>", "<NOP>")
-vim.keymap.set("n", "<Left>", "<NOP>")
-vim.keymap.set("n", "<Right>", "<NOP>")
-
 -- save current buffer
 vim.keymap.set("n", "zz", ":update<CR>", { silent = true })
 
@@ -43,9 +37,6 @@ vim.keymap.set("n", "<Right>", ":vertical resize +2<CR>", { silent = true })
 
 -- easy way to get into this config file from nvim
 vim.keymap.set("n", "<Leader>v", ":e $MYVIMRC<CR>")
-
--- source the configuration file on the fly
-vim.keymap.set("n", "<Leader><CR>", ":so ~/.config/nvim/init.vim<CR>")
 
 -- move blocks of text in visual mode
 vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv")
@@ -90,8 +81,13 @@ vim.api.nvim_set_keymap("n", "gh", "", {
 })
 
 -- diagnostic seeks
-vim.keymap.set("n", ")", "<cmd>lua vim.diagnostic.goto_next()<CR>", { silent = true })
-vim.keymap.set("n", "(", "<cmd>lua vim.diagnostic.goto_prev()<CR>", { silent = true })
+local function diagnostic_jump(count)
+  return function()
+    vim.diagnostic.jump({ count = count, float = true })
+  end
+end
+vim.keymap.set("n", ")", diagnostic_jump(1), { silent = true })
+vim.keymap.set("n", "(", diagnostic_jump(-1), { silent = true })
 
 local opts = { noremap = true, silent = true }
 local keymap = vim.keymap -- for conciseness
@@ -127,10 +123,10 @@ opts.desc = "Show buffer diagnostics"
 keymap.set("n", "<leader>D", "<cmd>Telescope diagnostics bufnr=0<CR>", opts) -- show  diagnostics for file
 
 opts.desc = "Go to previous diagnostic"
-keymap.set("n", "[d", vim.diagnostic.goto_prev, opts) -- jump to previous diagnostic in buffer
+keymap.set("n", "[d", diagnostic_jump(-1), opts) -- jump to previous diagnostic in buffer
 
 opts.desc = "Go to next diagnostic"
-keymap.set("n", "]d", vim.diagnostic.goto_next, opts) -- jump to next diagnostic in buffer
+keymap.set("n", "]d", diagnostic_jump(1), opts) -- jump to next diagnostic in buffer
 
 -- these aren't LSP specific, but it makes sense to only add them on attach to gopls
 opts.desc = "Go build"

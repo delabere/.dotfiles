@@ -173,14 +173,12 @@ return {
 
       go_adapter.root = function()
         local this_file_directory = vim.fn.fnamemodify(vim.fn.expand("%"), ":p:h")
-        print("setting go adapter root", this_file_directory)
         return this_file_directory
       end
 
       require("neotest").setup({
         discovery = {
           filter_dir = function(name, rel_path, root)
-            print("name: ", name, "rel_path", rel_path, "root", root)
             if root == "/Users/jackrickards/src/github.com/monzo/wearedev" then
               return false
             end
@@ -218,7 +216,6 @@ return {
       { "<leader>ht", "<cmd>Telescope harpoon marks<cr>", desc = "telescope_marks" },
     },
   },
-  "Hoffs/omnisharp-extended-lsp.nvim",
   {
     "nvim-mini/mini.surround",
     version = "*",
