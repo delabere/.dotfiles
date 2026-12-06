@@ -111,6 +111,10 @@ let
 
   worktreeRoot = "${config.home.homeDirectory}/${cfg.worktreeDir}";
 
+  # Monzo worktree flows in herd-sesh (users/modules/worktree.nix), work only
+  wtBin = lib.optionalString config.tools.monzoWorktree.enable
+    "${config.tools.monzoWorktree.package}/bin/wt";
+
   # Hands the terminal over from tmux to herdr and back again.
   #
   # tmux's `detach-client -E` replaces the detaching client's process with the
@@ -151,6 +155,7 @@ let
     else
       # About to start a fresh server, which will read the current config.
       printf '%s\n' "$current" > "$stamp"
+      ${cfg.preStart}
     fi
 
     if [ -z "''${TMUX:-}" ]; then
@@ -178,6 +183,7 @@ let
     runtimeInputs = [ pkgs.herdr pkgs.jq pkgs.fzf pkgs.zoxide pkgs.fd pkgs.findutils pkgs.coreutils ];
     text = ''
       self="$0"
+      wt=${lib.escapeShellArg wtBin}
       # "dir depth" pairs from tools.herdr.projectRoots; depth is how far below
       # the root a repo can sit.
       project_roots=(${lib.concatMapStringsSep " " (r: ''"$HOME/"${lib.escapeShellArg "${r.dir} ${toString r.depth}"}'') cfg.projectRoots})
@@ -237,7 +243,7 @@ let
           || echo "$(date '+%F %T') jq failed on: $ws" >>"$log"
       }
 
-      # Rows are: display <tab> kind <tab> target
+      # Rows are: display <tab> kind <tab> target <tab> path
       list() {
         local which="''${1:-all}"
         declare -A seen=()
@@ -249,16 +255,16 @@ let
           here=""
           [ "$focused" = true ] && here=" $dim(here)$reset"
           if [ "$linked" = true ]; then
-            printf '%s⎇%s %s %s›%s %s%s\topen\t%s\n' "$mauve" "$reset" "$repo" "$dim" "$reset" "$label" "$here" "$id"
+            printf '%s⎇%s %s %s›%s %s%s\topen\t%s\t%s\n' "$mauve" "$reset" "$repo" "$dim" "$reset" "$label" "$here" "$id" "$path"
           else
-            printf '%s●%s %s%s\topen\t%s\n' "$blue" "$reset" "$label" "$here" "$id"
+            printf '%s●%s %s%s\topen\t%s\t%s\n' "$blue" "$reset" "$label" "$here" "$id" "$path"
           fi
         done < <(open_workspaces)
 
         dir_row() {
           [ -z "''${seen["$1"]:-}" ] || return 0
           seen["$1"]=1
-          printf '%s○%s %s\tdir\t%s\n' "$dim" "$reset" "$(tilde "$1")" "$1"
+          printf '%s○%s %s\tdir\t%s\t%s\n' "$dim" "$reset" "$(tilde "$1")" "$1" "$1"
         }
         case "$which" in all | zoxide)
           while IFS= read -r d; do dir_row "$d"; done < <(zoxide query -l 2>/dev/null) ;;
@@ -284,28 +290,59 @@ let
         esac
       }
 
+      # With wt, closing a worktree workspace also removes the worktree.
       close() {
-        [ "$1" = open ] && herdr workspace close "$2" >/dev/null 2>&1 || true
+        [ "$1" = open ] || return 0
+        if [ -n "$wt" ]; then
+          "$wt" rm "$2" "$3" || true
+        else
+          herdr workspace close "$2" >/dev/null 2>&1 || true
+        fi
+      }
+
+      # Enter on a ticket ID or Linear URL makes (or reopens) its worktree;
+      # anything else picks the highlighted row as usual.
+      enter_action() {
+        local q
+        q=$(printf '%s' "$1" | tr -d '[:space:]')
+        if [[ "$q" =~ ^[A-Za-z]{2,10}-[0-9]+$ || "$q" =~ linear\.app/.*/issue/[A-Za-z]+-[0-9]+ ]]; then
+          printf 'become:%q ticket %q\n' "$wt" "$q"
+        else
+          echo accept
+        fi
       }
 
       case "''${1:-pick}" in
         list) list "''${2:-all}" ;;
         go) go "$2" "$3" ;;
-        close) close "$2" "$3" ;;
+        close) close "$2" "$3" "$4" ;;
+        enter-action) enter_action "$2" ;;
         pick)
+          header='^a all  ^t open  ^g projects  ^x zoxide  ^f find  ^d close'
+          close_bind="ctrl-d:execute-silent($self close {2} {3} {4})+reload($self list all)"
+          wt_binds=()
+          if [ -n "$wt" ]; then
+            header+=$'\nticket ⏎ or name ^n: new worktree   ^d also removes the worktree'
+            close_bind="ctrl-d:execute($self close {2} {3} {4})+reload($self list all)"
+            wt_binds=(
+              --bind "enter:transform($self enter-action {q})"
+              --bind "ctrl-n:become($wt new {q})"
+            )
+          fi
           sel=$(list all | fzf --ansi --delimiter=$'\t' --with-nth=1 --nth=1 \
             --tiebreak=index --no-scrollbar --info=inline-right \
             --border=none --no-separator --prompt '❯ ' --pointer '▌' --gutter ' ' \
             --color "$fzf_colors" \
-            --header '^a all  ^t open  ^g projects  ^x zoxide  ^f find  ^d close' \
+            --header "$header" \
             --bind 'tab:down,btab:up' \
             --bind "ctrl-a:change-prompt(❯ )+reload($self list all)" \
             --bind "ctrl-t:change-prompt(open ❯ )+reload($self list open)" \
             --bind "ctrl-g:change-prompt(projects ❯ )+reload($self list projects)" \
             --bind "ctrl-x:change-prompt(zoxide ❯ )+reload($self list zoxide)" \
             --bind "ctrl-f:change-prompt(find ❯ )+reload($self list find)" \
-            --bind "ctrl-d:execute-silent($self close {2} {3})+reload($self list all)") || exit 0
-          IFS=$'\t' read -r _ kind target <<<"$sel"
+            --bind "$close_bind" \
+            ''${wt_binds[@]+"''${wt_binds[@]}"}) || exit 0
+          IFS=$'\t' read -r _ kind target _ <<<"$sel"
           go "$kind" "$target"
           ;;
       esac
@@ -423,6 +460,12 @@ in
       });
       default = [{ dir = "src"; depth = 2; }];
       description = "Where herd-sesh and herdr-navigator look for repositories";
+    };
+
+    tools.herdr.preStart = mkOption {
+      type = types.lines;
+      default = "";
+      description = "Shell run by herd just before it starts a fresh herdr server (which restores sessions)";
     };
 
     tools.herdr.tmuxKey = mkOption {

@@ -29,6 +29,9 @@
     projectRoots = [{ dir = "src"; depth = 3; }];
   };
 
+  # prefix+o: ticket/name → wearedev worktree, ctrl+d removes, daily tidy
+  tools.monzoWorktree.enable = true;
+
   tools.iterm = {
     enable = true;
     overrides."Normal Font" = "RobotoMonoNFM 11";

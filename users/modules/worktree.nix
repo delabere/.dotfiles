@@ -158,6 +158,8 @@ let
       # Daily: remove clean, unprotected worktrees that aren't open in herdr and
       # either merged or have sat untouched past the thresholds.
       tidy() {
+        local dry_run=""
+        [ "''${1:-}" = "--dry-run" ] && dry_run=1
         local now open_json name path branch class top gitdir index_mtime created commit
         local last idle age head oid reason
         local -A open=() merged=()
@@ -215,7 +217,9 @@ let
           fi
           [ -n "$reason" ] || continue
 
-          if remove_worktree "$path"; then
+          if [ -n "$dry_run" ]; then
+            log "would remove $path ($reason)"
+          elif remove_worktree "$path"; then
             log "removed $path ($reason)"
             removed+=("$name")
           else
@@ -223,6 +227,10 @@ let
           fi
         done < <("$worktree" list "$project" </dev/null | awk -F '  +' '{
           b = $3; gsub(/^\[|\]$/, "", b); print $1 "\t" $2 "\t" b "\t" $4 }')
+
+        if [ -n "$dry_run" ]; then
+          return 0
+        fi
 
         # git leaves the empty parent folders of nested (herd-wt style) worktrees
         local root
@@ -250,10 +258,10 @@ let
         ticket) shift; ticket "$1" ;;
         new) shift; new "$@" ;;
         rm) shift; rm_workspace "$1" "$2" ;;
-        tidy) tidy ;;
+        tidy) shift; tidy "''${1:-}" ;;
         maintain) maintain ;;
         *)
-          echo "usage: wt ticket <id-or-url> | new <name> | rm <workspace-id> <path> | tidy | maintain" >&2
+          echo "usage: wt ticket <id-or-url> | new <name> | rm <workspace-id> <path> | tidy [--dry-run] | maintain" >&2
           exit 1
           ;;
       esac
@@ -311,10 +319,7 @@ in
       };
       extraRoots = mkOption {
         type = types.listOf types.str;
-        default = [
-          "src/github.com/monzo/wearedev__worktrees" # workmux
-          "projects/worktrees" # herd-wt
-        ];
+        default = [ "projects/worktrees" ]; # herd-wt's
         description = "Other folders (relative to home) whose worktrees tidy may remove";
       };
     };
@@ -344,6 +349,22 @@ in
         image_worktrees = ${lib.boolToString cfg.imageWorktrees}
       '';
     };
+
+    # Disk-image worktrees are unmounted after a reboot. Mount them at login,
+    # and again before herd starts a fresh herdr server in case herdr wins the
+    # race, so restored workspaces land in real folders.
+    launchd.agents.wt-attach = lib.mkIf cfg.imageWorktrees {
+      enable = true;
+      config = {
+        ProgramArguments = [ cfg.command "attach" cfg.project ];
+        RunAtLoad = true;
+        StandardOutPath = "${home}/Library/Logs/wt-maintain.log";
+        StandardErrorPath = "${home}/Library/Logs/wt-maintain.log";
+      };
+    };
+    tools.herdr.preStart = lib.mkIf cfg.imageWorktrees ''
+      ${lib.escapeShellArg cfg.command} attach ${lib.escapeShellArg cfg.project} >/dev/null 2>&1 || true
+    '';
 
     launchd.agents.wt-maintain = {
       enable = true;

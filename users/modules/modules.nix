@@ -5,5 +5,6 @@
     ./go.nix
     ./herdr.nix
     ./iterm.nix
+    ./worktree.nix
   ];
 }

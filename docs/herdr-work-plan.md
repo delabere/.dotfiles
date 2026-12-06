@@ -109,19 +109,56 @@ Decisions so far:
 - `av-stacked-worktrees` is Jack's personal skill (`~/.claude/skills/`), not a Monzo
   standard. `__worktrees/` is just workmux's naming.
 
-Ideas to design:
-- A picker (one `prefix+o`-style list): open workspaces, repos, existing worktrees,
-  and "new worktree from typed name"
-- Spot ticket names (`sav-1234`), fill in the branch name with `linear-get`, and
-  default to a new worktree
+### Design (agreed with Jack 2026-12-06, branch `herdr-worktrees`)
+
+Everything goes through herd-sesh on `prefix+o`, which is already muscle memory.
+Work Mac only for now (the personal Mac has no Monzo `worktree`).
+
+- **Ticket → worktree:** paste a ticket ID (`sav-9276`) or Linear URL, press Enter.
+  An fzf `transform` on Enter spots the ticket pattern. If an open workspace or an
+  existing worktree already matches the ticket, focus/open it. Otherwise:
+  `linear-get <id>` → `branch-name` (e.g. `sav-9276-migrate-matured-fixed-term-pots-to-instant-access`)
+  → `worktree switch wearedev -c <branch> --tmp-output=<file>` (progress shows in the
+  popup) → `herdr workspace create --cwd <path> --label "<ID> <short title>" --focus`.
+- **Arbitrary name → worktree:** type a name, press ctrl+n. Slugify it, then the same
+  `worktree switch -c` + workspace create. An existing worktree of that name is reopened.
+- **Label:** ticket ID + title, cut to fit the sidebar, e.g. `SAV-9276 Migrate matured fixed-term Pots…`.
+- **Visibility:** a worktree shows in prefix+o only while it's open as a herdr
+  workspace (1:1). Closed or other tools' worktrees (Codex, Claude, workmux; ~55 of
+  them) stay out of the list. Re-entering the same ticket or name reopens it.
+- **Image worktrees:** `image_worktrees = true` in `~/.config/monzo/worktree.toml`
+  (Nix-managed), one-off `worktree template wearedev`, then a daily launchd job
+  refreshes the template. Binary: `/opt/monzo/Monzo Developer Tools.app/Contents/MacOS/worktree`.
+- `herd-wt` and `prefix+shift+n` go once this works.
+
+Facts:
+- `worktree switch [project] -c <name> --tmp-output=<file>` writes the new path to
+  the file (that's how `~/.config/monzo/worktree.zsh` cds).
+- `worktree remove [project] <name>` refuses with local changes unless `-f`.
+- `worktree tidy [project] [--dry-run]` removes clean temporary worktrees whose
+  HEAD has merged (squash merges too). Asks to confirm when nothing is protected.
+- `linear-get` (users/modules/shell/work.nix) returns `{title, body, branch-name}`.
+
+Cleanup:
+- **ctrl+d in prefix+o** on a worktree workspace: close it and `worktree remove`;
+  ask before `-f` when there are local changes. Plain workspaces just close.
+- **Auto-tidy, daily launchd job** (same Nix module as the template refresh). Removes
+  a worktree when it's clean, not protected, **not open in herdr**, and either its
+  branch has merged, or it's older than 7 days with no activity for 7 days.
+  Activity = newest of: last commit on HEAD, worktree creation, git index mtime
+  (bumped by git status/lazygit/gitsigns/prompt while working there). Never `-f`.
+  Logs every run; herdr toast when it removed something.
+- Scope: this flow's folder (`src/github.com/monzo/worktrees/wearedev`) plus herd-wt's
+  old `projects/worktrees/`. (All 32 workmux worktrees were removed by hand on 2026-12-06;
+  uncommitted changes backed up to `~/wearedev-worktree-backups-2026-12-06/`.)
+  Codex (`~/.codex`) and Claude Code (`.claude/worktrees`) worktrees are left to those tools.
+- To check before relying on it: `worktree remove` keeps the branch.
+
+Later:
 - Layout as a separate "apply to this workspace" step: nvim | agent / lazygit.
   The old `task_layout()` in `work-herdr-wip:users/modules/task-session.py` shows the
   herdr pane API calls
-- Cleanup: offer `worktree remove` when closing a merged workspace; schedule `worktree tidy`
-- After a reboot: run `worktree attach` before herdr restores sessions into image worktrees
-- Personal machine has no Monzo tool: give `herdr.nix` a setting for which backend
-  to use (Monzo `worktree` at work, herdr's own or `git` at home)
-- Switch on `image_worktrees = true` in `~/.config/monzo/worktree.toml` + `worktree template`
+- Done: `worktree attach wearedev` runs at login (launchd `wt-attach`) and in `herd` before a fresh server restores sessions (`tools.herdr.preStart`); iTerm now starts `herd`
 - Install Monzo's `worktree claude-code-hook` hooks in `~/.claude/settings.json`
 
 ## Log
@@ -133,3 +170,4 @@ Ideas to design:
 - 2026-12-06: switched work to herdr primary. Next: Jack restarts iTerm and runs Phase 2 checks.
 - 2026-12-06: Jack restarted iTerm, herdr works. Disabled iTerm's Claude Code workgroup triggers in the Nix profile (the Chat/Diff/Code Review bar).
 - 2026-12-06: PR #18 opened. Stale ~/bin/worktree removed; only the Monzo App Store binary remains, and it supports `worktree template`.
+- 2026-12-06: minimap dropped (herdr toasts are one line; overlays/popups take focus). Phase 3 designed and built on `herdr-worktrees`: `users/modules/worktree.nix` (`wt`, worktree.toml with image worktrees, daily `wt maintain` launchd job), herd-sesh ticket/ctrl+n/ctrl+d. All workmux worktrees removed (backups in `~/wearedev-worktree-backups-2026-12-06/`). Next: Jack switches, run `worktree template wearedev`, test prefix+o.

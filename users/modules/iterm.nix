@@ -56,7 +56,9 @@ in
 
     tools.iterm.initialText = lib.mkOption {
       type = lib.types.str;
-      default = if config.tools.herdr.primary then "herdr" else "tmux";
+      # herd rather than herdr: it runs tools.herdr.preStart before a fresh
+      # server restores sessions, and warns when the server needs a restart.
+      default = if config.tools.herdr.primary then "herd" else "tmux";
       description = "Text sent to each new session, normally the multiplexer to start";
     };
 
