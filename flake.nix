@@ -218,5 +218,19 @@
             };
           }
         ];
+
+        # The work Mac (docs/nix-darwin-work-plan.md):
+        #   sudo darwin-rebuild switch --flake ~/.dotfiles#work
+        darwinConfigurations.work = darwin.lib.darwinSystem {
+          system = "aarch64-darwin";
+          specialArgs = { inherit inputs; };
+          modules = [
+            ./darwin/work.nix
+            {
+              nixpkgs.config.allowUnfree = true;
+              nixpkgs.overlays = [ (import ./overlay.nix inputs) ];
+            }
+          ];
+        };
       };
 }
