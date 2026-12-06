@@ -62,6 +62,8 @@
 # work across all devices and name them by their Terminus label, so the alert needs no labels
 # filled in. Until sensor.terminus_devices exists they are unavailable (no alerts).
 # TRMNL %: battery_charge if sent, else the photo frame's 3.3-4.2 V straight line.
+# Devices that have never reported a battery are skipped: Terminus can hold placeholder
+# records (e.g. device 2, created 3 Dec with no MAC) that would otherwise alert forever.
 - sensor:
   - name: Photo frame battery
     unique_id: photo_frame_battery
@@ -82,7 +84,7 @@
     availability: "{{ state_attr('sensor.terminus_devices','devices') is not none }}"
     state: >-
       {%- set ns = namespace(out=[]) -%}
-      {%- for d in state_attr('sensor.terminus_devices','devices') or [] -%}
+      {%- for d in (state_attr('sensor.terminus_devices','devices') or []) if (d.battery_voltage | float(0)) > 0 or (d.battery_charge | float(0)) > 0 -%}
         {%- set c = d.battery_charge | float(0) -%}{%- set v = d.battery_voltage | float(0) -%}
         {%- set pct = c if c > 0 else ([0, [100, (v - 3.3) / 0.9 * 100] | min] | max) if v > 0 else none -%}
         {%- if pct is not none and pct < 20 -%}{%- set ns.out = ns.out + [d.label or ('device ' ~ d.id)] -%}{%- endif -%}
@@ -92,7 +94,7 @@
       # same list with % and volts, for the notification
       detail: >-
         {%- set ns = namespace(out=[]) -%}
-        {%- for d in state_attr('sensor.terminus_devices','devices') or [] -%}
+        {%- for d in (state_attr('sensor.terminus_devices','devices') or []) if (d.battery_voltage | float(0)) > 0 or (d.battery_charge | float(0)) > 0 -%}
           {%- set c = d.battery_charge | float(0) -%}{%- set v = d.battery_voltage | float(0) -%}
           {%- set pct = c if c > 0 else ([0, [100, (v - 3.3) / 0.9 * 100] | min] | max) if v > 0 else none -%}
           {%- if pct is not none and pct < 20 -%}{%- set ns.out = ns.out + [(d.label or ('device ' ~ d.id)) ~ ' ' ~ (pct | round(0) | int) ~ '% (' ~ v ~ ' V)'] -%}{%- endif -%}
@@ -106,7 +108,7 @@
     availability: "{{ state_attr('sensor.terminus_devices','devices') is not none }}"
     state: >-
       {%- set ns = namespace(out=[]) -%}
-      {%- for d in state_attr('sensor.terminus_devices','devices') or [] -%}
+      {%- for d in (state_attr('sensor.terminus_devices','devices') or []) if (d.battery_voltage | float(0)) > 0 or (d.battery_charge | float(0)) > 0 -%}
         {%- set t = as_datetime(d.synced_at | string, none) if d.synced_at else none -%}
         {%- if t is none or (t | as_local) < now() - timedelta(hours=24) -%}{%- set ns.out = ns.out + [d.label or ('device ' ~ d.id)] -%}{%- endif -%}
       {%- endfor -%}
