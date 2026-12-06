@@ -203,11 +203,11 @@
   - action: switch.turn_off
     target:
       entity_id: '{{ on_now }}'
-  - action: notify.mobile_app_pixel_10_pro
+  - action: notify.mobile_app_mbh_n49
     data:
       title: Lights switched off
       message: 'Nobody is home, so I turned off: {{ names }}'
-  - action: notify.mobile_app_laire
+  - action: notify.mobile_app_pixel_10_pro
     data:
       title: Lights switched off
       message: 'Nobody is home, so I turned off: {{ names }}'
@@ -336,7 +336,7 @@
     - condition: template
       value_template: '{{ (trigger.id | default('''')) == ''dropped'' or ((trigger.id | default('''')) == ''check'' and not tado_ok and now().hour == 21) }}'
     then:
-    - action: notify.mobile_app_pixel_10_pro
+    - action: notify.mobile_app_mbh_n49
       data:
         title: Tado connection lost
         message: 'Home Assistant can''t reach Tado ({{ connection }}). Smart underfloor pre-heat is using your phones for home/away until it''s fixed. To fix: Settings → Devices & services → Tado → Reconfigure.'
@@ -353,6 +353,42 @@
       data:
         notification_id: tado_connection
   mode: queued
+- id: claude_tado_follow_phones
+  alias: Tado Home/Away follows the phones
+  description: 'Tado''s own geofencing is off, so this sets Tado to Away when nobody (Jack''s MBH-N49, Laire''s Pixel 10 Pro, via zone.home) has been home for 15 minutes, and back to Home as soon as one of them arrives. Setting the preset on one Tado room switches Home/Away for the whole house. The arrival side ignores the brief zero home count during HA restarts. Each change is 2 Tado API calls (set + refresh), well inside the daily allowance. In Away, Tado holds each room at its Away temperature (set in the Tado app) and smart underfloor pre-heat stops.'
+  triggers:
+  - trigger: numeric_state
+    entity_id: zone.home
+    below: 1
+    for:
+      minutes: 15
+    id: away
+  - trigger: numeric_state
+    entity_id: zone.home
+    above: 0
+    id: home
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.id == ''away'' or (trigger.from_state is not none and trigger.from_state.state == ''0'' and (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() > 600) }}'
+  actions:
+  - action: climate.set_preset_mode
+    target:
+      entity_id: climate.downstairs_downstairs
+    data:
+      preset_mode: '{{ trigger.id }}'
+  - delay:
+      seconds: 10
+  - action: homeassistant.update_entity
+    target:
+      entity_id: sensor.ranger_s_cottage_tado_mode
+    continue_on_error: true
+  - action: logbook.log
+    data:
+      name: Tado Home/Away
+      entity_id: sensor.ranger_s_cottage_tado_mode
+      message: '{{ ''nobody home for 15 min'' if trigger.id == ''away'' else ''someone arrived'' }}, set Tado to {{ trigger.id | upper }} (Tado now says {{ states(''sensor.ranger_s_cottage_tado_mode'') }})'
+  mode: queued
+  max: 5
 - id: claude_smart_car_charge
   alias: Smart car charge
   description: 'When input_boolean.smart_car_charge is on. Mode (input_select.smart_car_charge_mode): ''Warmest house'' moves Octopus''s ready-by only inside the coldest hours of 12:00-23:00 (sensor.car_charge_cold_hours) so the 6 h cheap allowance (cheap for the whole house too) lands when heating is needed most; ''Fastest charge'' keeps ready-by ~2 h ahead from the noon reset until 21:00; ''Peak stealing only'' never charges in the 23:30-05:30 home window: at 23:25 (so the paid 23:00-23:30 half-hour runs, and Octopus has time to drop 23:30 onwards; allowance is used per half-hour as each one starts) it holds the Octopus target at the battery level (saved normal target in input_number.smart_car_charge_normal_target), releases it at 05:30, spends leftover allowance greedily 05:30-12:00 and the new allowance in the coldest hours after noon, and does no night bump. At 23:00 the normal ready-by is restored. In the other modes, during the 23:30-05:30 window (off-peak sensor agreeing, no Octopus
@@ -824,7 +860,7 @@
           entity_id: notify.car_charge_log
         data:
           message: '{{ now().strftime(''%Y-%m-%d %H:%M'') }},deadline bump on,short {{ f.short_hours }}h for {{ as_datetime(f.deadline).strftime(''%a %H:%M'') }},{{ states(''select.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_target_time'') }},{{ states(''sensor.cheap_charging_used'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state_of_charge'') }},{{ states(''number.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_charge_target'') }},{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') }},{{ states(''switch.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_bump_charge'') }}'
-      - action: notify.mobile_app_pixel_10_pro
+      - action: notify.mobile_app_mbh_n49
         data:
           title: Bump charging for your deadline
           message: Cheap charging won't get the car to {{ f.target | int }}% by {{ as_datetime(f.deadline).strftime('%a %H:%M') }}, so it's bump charging now (about {{ f.short_hours }} h, ≈£{{ '%.2f' | format(f.short_cost_at_peak) }} at peak).
@@ -867,7 +903,7 @@
   - condition: template
     value_template: '{{ states(''sensor.octopus_energy_00000000_0002_4000_8020_000000076b06_intelligent_state'') not in [''SMART_CONTROL_NOT_AVAILABLE'',''TEST_CHARGE_NOT_AVAILABLE''] }}'
   actions:
-  - action: notify.mobile_app_pixel_10_pro
+  - action: notify.mobile_app_mbh_n49
     data:
       title: Car this morning
       message: |-
