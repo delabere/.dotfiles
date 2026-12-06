@@ -6,27 +6,25 @@
 #   1. Brian edits its clone of the dotfiles (/var/lib/hermes/dotfiles),
 #      commits, and writes the commit hash to /var/lib/hermes/deploy/request.
 #   2. hermes-deploy-prepare (root) checks the commit sits on top of GitHub's
-#      master, test-builds it, and sends Jack the change summary plus a
-#      one-time 6-digit code straight through the Telegram Bot API. The bot
-#      never receives its own outgoing messages, so the agent can't see it.
-#   3. Jack replies "deploy <code>"; Brian writes the code to
-#      /var/lib/hermes/deploy/confirm.
+#      master, test-builds it, and writes the change summary, the patch and
+#      every stage of the deploy to the outbox (/var/lib/wand-deploy) for the
+#      wand hub, which shows them in the Wand app. Nothing goes to Telegram:
+#      Jack approves in the app.
+#   3. Jack taps Deploy in the app; the hub writes the commit to the outbox's
+#      approve file. hermes-deploy-approve (root) checks it's the waiting
+#      commit, in time, once, and applies it. Reject and Roll back work the
+#      same way.
 #      Exception: if every changed file is services/hermes/SOUL.md or under
 #      services/hermes/skills/ (instructions to Brian, not system config), it
 #      is applied straight away and Jack is just told what changed.
-#   4. hermes-deploy-apply (root) checks the code (one attempt, 15 minutes),
-#      switches brain to the built system, pushes the commit to GitHub master
-#      and reports back. Any wrong code cancels the request.
+#   4. hermes-deploy-apply (root) switches brain to the built system, pushes
+#      the commit to GitHub master and reports back. It still takes a 6-digit
+#      code at /var/lib/hermes/deploy/confirm (Jack replying "deploy <code>"
+#      in chat), but nothing sends him the code any more, so the app's tap is
+#      the route.
 #
-# The Wand app approves too, through the wand hub (which runs as delabere):
-# every proposal, its patch, and each stage of a deploy (with the switch's
-# own log) are written to the outbox (/var/lib/wand-deploy) for the hub, which
-# shows them on Jack's phone. Tapping Deploy there makes the hub write the
-# commit to the outbox's approve file; hermes-deploy-approve (root) checks
-# it's the waiting commit, in time, once, and applies it. Reject and Roll
-# back work the same way. The outbox belongs to delabere (0700): Brian's user
-# can neither read a proposal there nor write an approval. Telegram's code
-# still works.
+# The outbox belongs to delabere (0700): Brian's user can neither read a
+# proposal there nor write an approval.
 #
 # The agent itself can't push (approvals.deny in services/hermes.nix); only
 # the apply step does, after Jack approved. Deploys from the Mac
@@ -38,8 +36,6 @@ let
   repo = "${home}/dotfiles";
   spool = "${home}/deploy";
   runDir = "/run/hermes-deploy";
-  chat = config.services.hermes-agent.environment.TELEGRAM_HOME_CHANNEL;
-  envFile = config.age.secrets.hermes-env.path;
   remote = "git@github.com:delabere/.dotfiles.git";
   outbox = "/var/lib/wand-deploy";  # for the wand hub (runs as delabere): see above
 
@@ -47,12 +43,6 @@ let
     set -euo pipefail
     as_hermes() { runuser -u hermes -- env HOME=${home} "$@"; }
     g() { as_hermes git -C ${repo} "$@"; }
-    tg() {
-      local token
-      token=$(grep '^TELEGRAM_BOT_TOKEN=' ${envFile} | cut -d= -f2-)
-      curl -fsS -o /dev/null "https://api.telegram.org/bot$token/sendMessage" \
-        --data-urlencode "chat_id=${chat}" --data-urlencode "text=$1" || true
-    }
     # ev STAGE STATUS [TEXT]: a line of progress for the wand hub (JSON lines
     # in the outbox's progress.jsonl). STAGE: proposed, build, approved,
     # switching, checking, pushing, done, rejected, cancelled, rollback;
@@ -92,7 +82,7 @@ let
       set -e
       if [ "$st" != 0 ]; then
         ev switching fail "$(( $(date +%s) - t0 ))"
-        tg "Deploying $short failed partway; check the deploy service's journal on brain."; return 1
+        return 1
       fi
       ev switching ok "$(( $(date +%s) - t0 ))"
       # Did what matters come back?
@@ -111,11 +101,9 @@ let
       if g push -q origin "$rev:refs/heads/master"; then
         ev pushing ok "$(( $(date +%s) - t0 ))"
         ev done ok "https://github.com/delabere/.dotfiles/commit/$rev"
-        tg "Deployed $short and pushed it to GitHub master: https://github.com/delabere/.dotfiles/commit/$rev"
       else
         ev pushing fail "pushing to GitHub failed: push it from brain by hand"
         ev done ok ""
-        tg "Deployed $short, but pushing to GitHub failed. Push it from brain by hand."
       fi
     }
   '';
@@ -161,7 +149,7 @@ in
     pathConfig.PathModified = "${spool}/request";
   };
   systemd.services.hermes-deploy-prepare = {
-    description = "Test-build Brian's proposed change and send Jack an approval code";
+    description = "Test-build Brian's proposed change and put it in the Wand app for approval";
     path = tools;
     serviceConfig.Type = "oneshot";
     script = common + ''
@@ -173,14 +161,17 @@ in
 
       g fetch -q origin master
       if ! rev=$(g rev-parse --verify -q "$want^{commit}"); then
-        tg "Brian's deploy request was rejected: commit $want doesn't exist."; exit 0
+        ev cancelled ok "the request named a commit that doesn't exist"
+        exit 0
       fi
       short=$(g rev-parse --short "$rev")
       if ! g merge-base --is-ancestor origin/master "$rev"; then
-        tg "Brian's deploy request ($short) was rejected: it isn't based on GitHub's latest master. Brian should rebase and ask again."; exit 0
+        ev cancelled ok "$short isn't based on GitHub's latest master; Brian should rebase and ask again"
+        exit 0
       fi
       if [ "$(g rev-parse origin/master)" = "$rev" ]; then
-        tg "Brian's deploy request was rejected: $short is already master."; exit 0
+        ev cancelled ok "$short is already master"
+        exit 0
       fi
 
       export EV_REV=$rev
@@ -203,34 +194,27 @@ in
       proposal building false 0 0
       ev proposed ok
 
-      tg "Brian proposed a change ($short). Test-building it now…"
       log=$(mktemp)
       t0=$(date +%s)
       if ! path=$(as_hermes nix build --no-link --print-out-paths \
             "git+file://${repo}?rev=$rev#nixosConfigurations.brain.config.system.build.toplevel" 2>"$log"); then
         proposal build-failed false 0 "$(( $(date +%s) - t0 ))"
         ev build fail "$(tail -c 1500 "$log")"
-        tg "$(printf 'Brian%ss change %s failed to build, so nothing was deployed:\n\n%s' "'" "$short" "$(tail -c 1500 "$log")")"
         exit 0
       fi
       built=$(( $(date +%s) - t0 ))
       ev build ok "$built"
 
-      summary=$(g log --format='• %s' "origin/master..$rev")
-      stat=$(g diff --stat origin/master "$rev" | tail -15)
       # Put the proposal on GitHub so Jack can read the full diff on his
       # phone (highlighted, per file) before deciding.
       g push -q -f origin "$rev:refs/heads/brian/proposed" || true
-      link="https://github.com/delabere/.dotfiles/compare/$base...$rev"
 
       # Changes confined to Brian's personality and personal skills are just
-      # instructions to Brian, not system config: apply them without a code
-      # and tell Jack what changed. Anything else needs his code.
+      # instructions to Brian, not system config: apply them without asking
+      # and tell Jack what changed. Anything else waits for his tap in the app.
       changed=$(g diff --name-only origin/master "$rev")
       other=$(printf '%s\n' "$changed" | grep -vE '^services/hermes/(SOUL\.md|skills/.+)$' | grep -c . || true)
       if [ -n "$changed" ] && [ "$other" = 0 ]; then
-        tg "$(printf 'Brian updated his personality/skills (no system changes), applying automatically:\n%s\n\n%s\n\nSee the changes: %s' \
-          "$summary" "$stat" "$link")"
         proposal applying false 0 "$built"
         ev approved ok "automatic: Brian's personality and skills only"
         apply "$rev" "$path" || true
@@ -243,9 +227,6 @@ in
       echo "$path" > ${runDir}/path
       echo $(( $(date +%s) + 900 )) > ${runDir}/expires
       proposal waiting true "$(cat ${runDir}/expires)" "$built"
-
-      tg "$(printf 'Brian wants to deploy to brain:\n%s\n\n%s\n\nSee the changes: %s\n\nTo approve, send Brian:  deploy %s\nValid 15 minutes, one try. Ignore it to cancel.' \
-        "$summary" "$stat" "$link" "$code")"
     '';
   };
 
@@ -257,6 +238,10 @@ in
   };
   systemd.services.hermes-deploy-approve = {
     description = "Apply, reject or roll back Brian's change, as the Wand app asked";
+    # It runs the switch: if the switch stopped it (as it does any unit whose
+    # definition changed), the switch would stop partway, leaving brain on the
+    # old build with services stopped (2026-12-05, Brian down for hours).
+    restartIfChanged = false;
     path = tools;
     serviceConfig.Type = "oneshot";
     script = common + ''
@@ -267,16 +252,14 @@ in
         export EV_REV=$rev
         if [ "$asked" != "$rev" ]; then ev cancelled ok "the app approved a different commit"; exit 0; fi
         rm -f ${runDir}/*   # one attempt only
-        if [ "$(date +%s)" -gt "$expires" ]; then ev cancelled ok "the approval came too late"; tg "A deploy approval from the Wand app came too late; nothing was deployed."; exit 0; fi
+        if [ "$(date +%s)" -gt "$expires" ]; then ev cancelled ok "the approval came too late"; exit 0; fi
         ev approved ok "in the Wand app"
-        tg "Approved in the Wand app. Deploying $(g rev-parse --short "$rev") to brain…"
         apply "$rev" "$path" || true
       elif asked=$(take reject); then
         if [ -s ${runDir}/rev ] && [ "$asked" = "$(cat ${runDir}/rev)" ]; then
           export EV_REV=$asked
           rm -f ${runDir}/*
           ev rejected ok "in the Wand app"
-          tg "Rejected in the Wand app; nothing was deployed."
         fi
       elif asked=$(take rollback); then
         export EV_REV=$asked
@@ -291,10 +274,8 @@ in
         set -e
         if [ "$st" = 0 ]; then
           ev rollback ok "$(( $(date +%s) - t0 ))"
-          tg "Rolled brain back from $(g rev-parse --short "$asked") to the build before it, from the Wand app."
         else
           ev rollback fail "$(( $(date +%s) - t0 ))"
-          tg "Rolling brain back from the Wand app failed partway; check the journal on brain."
         fi
       fi
     '';
@@ -306,22 +287,25 @@ in
   };
   systemd.services.hermes-deploy-apply = {
     description = "Apply Brian's approved change";
+    # It runs the switch: if the switch stopped it (as it does any unit whose
+    # definition changed), the switch would stop partway, leaving brain on the
+    # old build with services stopped (2026-12-05, Brian down for hours).
+    restartIfChanged = false;
     path = tools;
     serviceConfig.Type = "oneshot";
     script = common + ''
       conf=${spool}/confirm
       [ -s "$conf" ] || exit 0
       got=$(tr -dc '0-9' < "$conf" | head -c 6); rm -f "$conf"
-      if [ ! -s ${runDir}/code ]; then tg "There's no deploy waiting for approval."; exit 0; fi
+      if [ ! -s ${runDir}/code ]; then ev cancelled ok "there's no deploy waiting for approval"; exit 0; fi
       want=$(cat ${runDir}/code); rev=$(cat ${runDir}/rev); path=$(cat ${runDir}/path)
       expires=$(cat ${runDir}/expires)
       rm -f ${runDir}/*   # one attempt only
       export EV_REV=$rev
-      if [ "$(date +%s)" -gt "$expires" ]; then ev cancelled ok "the code had expired"; tg "That deploy code had expired; nothing was deployed."; exit 0; fi
-      if [ "$got" != "$want" ]; then ev cancelled ok "a wrong code was sent"; tg "Wrong deploy code, so the request was cancelled and nothing was deployed."; exit 0; fi
+      if [ "$(date +%s)" -gt "$expires" ]; then ev cancelled ok "the code had expired"; exit 0; fi
+      if [ "$got" != "$want" ]; then ev cancelled ok "a wrong code was sent"; exit 0; fi
 
-      ev approved ok "on Telegram"
-      tg "Approved. Deploying $(g rev-parse --short "$rev") to brain…"
+      ev approved ok "with the code"
       apply "$rev" "$path" || true
     '';
   };

@@ -128,14 +128,19 @@ in
     '';
   };
 
+  # The gateway reads config.yaml once, at startup. A deploy that changes the
+  # settings would otherwise sit unused until something restarted it by hand
+  # (that's how a "Telegram off" change can look like it did nothing), so
+  # restart it whenever the generated config changes.
+  systemd.services.hermes-agent.restartTriggers = [ "/var/lib/hermes/.hermes/config.yaml" ];
+
   services.hermes-agent = {
     enable = true;
     addToSystemPackages = true;
     environmentFiles = [ config.age.secrets.hermes-env.path ];
-    # Kept for the deploy service's approval messages (hermes-selfdeploy.nix
-    # sends them through the Bot API directly) and so switching Telegram back
-    # on finds the same home channel. (`/sethome` writes this to .env, which
-    # activation rewrites.)
+    # Only used when Telegram is switched back on (platforms.telegram.enabled
+    # below): the gateway's home channel. (`/sethome` writes this to .env,
+    # which activation rewrites.)
     environment.TELEGRAM_HOME_CHANNEL = "6212723587";
     # The wand (~/src/wand) talks to Brian through the API server, on loopback
     # only; wand-hub is its one client. API_SERVER_KEY is in hermes-env.age

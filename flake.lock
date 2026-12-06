@@ -172,6 +172,23 @@
         "type": "github"
       }
     },
+    "herdr-navigator": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786469879,
+        "narHash": "sha256-+xtBu4m2YenFH+W3Sv7atDvcsgChS5mKXgVgKomM768=",
+        "owner": "thanhdat77",
+        "repo": "herdr-navigator",
+        "rev": "e12a97c5d9ddcd76ba18c985909ffeb4827afa6a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "thanhdat77",
+        "ref": "v0.3.6",
+        "repo": "herdr-navigator",
+        "type": "github"
+      }
+    },
     "herdr-nvim-nav": {
       "flake": false,
       "locked": {
@@ -401,6 +418,7 @@
         "darwin": "darwin",
         "flake-utils": "flake-utils_2",
         "goprotomocker": "goprotomocker",
+        "herdr-navigator": "herdr-navigator",
         "herdr-nvim-nav": "herdr-nvim-nav",
         "hermes-agent": "hermes-agent",
         "home-manager": "home-manager_2",
