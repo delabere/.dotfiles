@@ -86,7 +86,7 @@ Facts established on 2026-12-06:
 - [ ] Manual, optional: herdr's settings screen → agent integrations (claude). On the
       personal Mac the claude integration failed with "Operation not permitted"; see if it
       works here
-- [ ] Delete the stale `~/bin/worktree` (15 May build). The Monzo App Store one at
+- [x] Delete the stale `~/bin/worktree` (15 May build). The Monzo App Store one at
       `/opt/monzo/...` wins on PATH anyway
 - [x] Commit, push branch, open a PR (ask Jack first). Update `docs/herdr-trial.md`:
       herdr now applies to work as well
@@ -132,3 +132,4 @@ Ideas to design:
 - 2026-12-06: iTerm dynamic profile module added; work generation builds; waiting for Jack's go-ahead to switch.
 - 2026-12-06: switched work to herdr primary. Next: Jack restarts iTerm and runs Phase 2 checks.
 - 2026-12-06: Jack restarted iTerm, herdr works. Disabled iTerm's Claude Code workgroup triggers in the Nix profile (the Chat/Diff/Code Review bar).
+- 2026-12-06: PR #18 opened. Stale ~/bin/worktree removed; only the Monzo App Store binary remains, and it supports `worktree template`.
