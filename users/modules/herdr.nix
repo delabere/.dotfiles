@@ -91,11 +91,13 @@ let
     [theme]
     inherit_herdr = true
 
-    # Every project lives directly under ~/src (a few one level down, in forks/);
-    # zoxide covers everything else, ~/.dotfiles included.
+    # Project roots come from tools.herdr.projectRoots; zoxide covers everything
+    # else, ~/.dotfiles included.
+    ${lib.concatMapStrings (r: ''
     [[roots]]
-    path = "~/src"
-    max_depth = 2
+    path = "~/${r.dir}"
+    max_depth = ${toString r.depth}
+    '') cfg.projectRoots}
 
     [sessions]
     local = true
@@ -168,7 +170,7 @@ let
   '';
 
   # sesh for herdr, on prefix+o: one fzf list of open workspaces (worktrees
-  # marked ⎇), zoxide folders and repos under ~/src, best match at the bottom
+  # marked ⎇), zoxide folders and repos under projectRoots, best match at the bottom
   # next to the prompt. Enter focuses an open workspace or creates one for the
   # folder. Runs in a centred herdr popup.
   herd-sesh = pkgs.writeShellApplication {
@@ -176,7 +178,9 @@ let
     runtimeInputs = [ pkgs.herdr pkgs.jq pkgs.fzf pkgs.zoxide pkgs.fd pkgs.findutils pkgs.coreutils ];
     text = ''
       self="$0"
-      projects_root="$HOME/src"
+      # "dir depth" pairs from tools.herdr.projectRoots; depth is how far below
+      # the root a repo can sit.
+      project_roots=(${lib.concatMapStringsSep " " (r: ''"$HOME/"${lib.escapeShellArg "${r.dir} ${toString r.depth}"}'') cfg.projectRoots})
       log="''${XDG_CACHE_HOME:-$HOME/.cache}/herdr/herd-sesh.log"
 
       # Colours follow herdr's own theme: read [theme] name from herdr's
@@ -237,7 +241,7 @@ let
       list() {
         local which="''${1:-all}"
         declare -A seen=()
-        local id label path linked repo focused here
+        local id label path linked repo focused here root depth
 
         while IFS=$'\x1f' read -r id label path linked repo focused; do
           [ -n "$path" ] && seen["$path"]=1
@@ -260,10 +264,12 @@ let
           while IFS= read -r d; do dir_row "$d"; done < <(zoxide query -l 2>/dev/null) ;;
         esac
         case "$which" in all | projects)
-          if [ -d "$projects_root" ]; then
+          for root in "''${project_roots[@]}"; do
+            depth="''${root##* }"; root="''${root% *}"
+            [ -d "$root" ] || continue
             while IFS= read -r d; do dir_row "$d"; done < <(
-              find "$projects_root" -mindepth 2 -maxdepth 3 -name .git -printf '%h\n' 2>/dev/null | sort)
-          fi ;;
+              find "$root" -mindepth 2 -maxdepth "$((depth + 1))" -name .git -printf '%h\n' 2>/dev/null | sort)
+          done ;;
         esac
         case "$which" in find)
           while IFS= read -r d; do dir_row "''${d%/}"; done < <(
@@ -400,6 +406,23 @@ in
       type = types.str;
       default = "projects/worktrees/herdr";
       description = "Worktree root, relative to the home directory";
+    };
+
+    tools.herdr.projectRoots = mkOption {
+      type = types.listOf (types.submodule {
+        options = {
+          dir = mkOption {
+            type = types.str;
+            description = "Directory relative to the home directory";
+          };
+          depth = mkOption {
+            type = types.ints.positive;
+            description = "How many levels below dir a repository can sit";
+          };
+        };
+      });
+      default = [{ dir = "src"; depth = 2; }];
+      description = "Where herd-sesh and herdr-navigator look for repositories";
     };
 
     tools.herdr.tmuxKey = mkOption {
