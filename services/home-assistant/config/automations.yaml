@@ -355,7 +355,7 @@
   mode: queued
 - id: claude_tado_follow_phones
   alias: Tado Home/Away follows the phones
-  description: 'Tado''s own geofencing is off, so this sets Tado to Away when nobody (Jack''s MBH-N49, Laire''s Pixel 10 Pro, via zone.home) has been home for 15 minutes, and back to Home as soon as one of them arrives. Setting the preset on one Tado room switches Home/Away for the whole house. The arrival side ignores the brief zero home count during HA restarts. Each change is 2 Tado API calls (set + refresh), well inside the daily allowance. In Away, Tado holds each room at its Away temperature (set in the Tado app) and smart underfloor pre-heat stops.'
+  description: 'Tado''s own geofencing is off, so this sets Tado to Away when nobody (Jack''s MBH-N49, Laire''s Pixel 10 Pro, via zone.home) has been home for 15 minutes, and back to Home as soon as one of them arrives. It also puts Tado back to Home whenever Tado says Away while a phone is home (e.g. set to Away by hand): on the sensor changing, and just after the 21:00 and 02:00 Tado checks refresh it, so the morning schedule runs. Setting the preset on one Tado room switches Home/Away for the whole house. The arrival side ignores the brief zero home count during HA restarts. Each change is 2 Tado API calls (set + refresh); the stuck-Away check adds none. In Away, Tado holds each room at its Away temperature (set in the Tado app) and smart underfloor pre-heat stops.'
   triggers:
   - trigger: numeric_state
     entity_id: zone.home
@@ -367,15 +367,31 @@
     entity_id: zone.home
     above: 0
     id: home
+  - trigger: state
+    entity_id: sensor.ranger_s_cottage_tado_mode
+    to: AWAY
+    id: stuck_away
+  - trigger: time
+    at: '21:01:00'
+    id: stuck_away
+  - trigger: time
+    at: 02:01:00
+    id: stuck_away
   conditions:
   - condition: template
-    value_template: '{{ trigger.id == ''away'' or (trigger.from_state is not none and trigger.from_state.state == ''0'' and (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() > 600) }}'
+    value_template: >-
+      {% if trigger.id == 'away' %}true
+      {% elif trigger.id == 'home' %}{{ trigger.from_state is not none and trigger.from_state.state == '0' and (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() > 600 }}
+      {% else %}{{ is_state('sensor.ranger_s_cottage_tado_mode','AWAY') and states('zone.home') | int(0) > 0 }}{% endif %}
   actions:
+  - variables:
+      preset: '{{ ''away'' if trigger.id == ''away'' else ''home'' }}'
+      reason: '{{ {''away'':''nobody home for 15 min'',''home'':''someone arrived''}.get(trigger.id, ''Tado was Away with someone home'') }}'
   - action: climate.set_preset_mode
     target:
       entity_id: climate.downstairs_downstairs
     data:
-      preset_mode: '{{ trigger.id }}'
+      preset_mode: '{{ preset }}'
   - delay:
       seconds: 10
   - action: homeassistant.update_entity
@@ -386,7 +402,7 @@
     data:
       name: Tado Home/Away
       entity_id: sensor.ranger_s_cottage_tado_mode
-      message: '{{ ''nobody home for 15 min'' if trigger.id == ''away'' else ''someone arrived'' }}, set Tado to {{ trigger.id | upper }} (Tado now says {{ states(''sensor.ranger_s_cottage_tado_mode'') }})'
+      message: '{{ reason }}, set Tado to {{ preset | upper }} (Tado now says {{ states(''sensor.ranger_s_cottage_tado_mode'') }})'
   mode: queued
   max: 5
 - id: claude_smart_car_charge
