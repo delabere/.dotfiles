@@ -35,6 +35,11 @@ return {
     dir = "~",
     enabled = path:new(os.getenv("HOME") .. "/src/github.com/monzo/wearedev"):exists(),
     config = function()
+      -- The gopls setup below: module mode in worktrees, a cached go list and
+      -- a self-managed daemon. GOPLS_SPEEDUPS=0 falls back to plain GOPATH-mode
+      -- gopls on -remote=auto, which is fast but resolves a worktree's imports
+      -- to the main checkout.
+      local speedups = vim.env.GOPLS_SPEEDUPS ~= "0"
       local main_checkout = vim.fn.expand("~/src/github.com/monzo/wearedev")
       -- gopls/bin/go replays gopls's whole-repo `go list` (60-175s in the monorepo),
       -- or patches it when only some packages changed; see gopls/golistcache.
@@ -91,56 +96,64 @@ return {
         return true
       end
 
-      vim.lsp.config("gopls", {
-        -- GOPATH mode loads the whole monorepo about a minute faster than module
-        -- mode, but it only resolves imports correctly in the checkout that sits
-        -- at its $GOPATH/src path. In a worktree it would resolve
-        -- them to the main checkout, so worktrees use module mode.
-        cmd = function(dispatchers, config)
-          local socket = daemon_socket()
-          local cmd = { "env" }
-          if config.root_dir and vim.fs.root(config.root_dir, "go.mod") == main_checkout then
-            table.insert(cmd, "GO111MODULE=off")
-          end
-          if ensure_daemon(socket) then
-            vim.list_extend(cmd, { "GOPLSCACHE=" .. forwarder_cache, "gopls", "-remote=unix;" .. socket })
-          else
-            table.insert(cmd, "gopls")
-          end
-          return vim.lsp.rpc.start(cmd, dispatchers, {
-            cwd = config.cmd_cwd,
-            env = config.cmd_env,
-            detached = config.detached,
-          })
-        end,
-        root_dir = helpers.service_root_dir_lsp,
-        filetypes = { "go" },
-        -- gopls applies process-wide options such as maxFileCacheBytes only from
-        -- initializationOptions; under settings it ignores them.
-        init_options = {
-          -- a whole-repo index is ~1.6GB of cache content, over the
-          -- 1GB default; room for several checkouts' indexes at once
-          maxFileCacheBytes = 20 * 1000 * 1000 * 1000,
-        },
-        settings = {
-          gopls = {
-            -- module mode still lists the whole repo, but this limits
-            -- type-checking and diagnostics to packages under the root
-            expandWorkspaceToModule = false,
-          },
-        },
-        -- In module mode gopls lists the whole repo even when rooted at one
-        -- service. The go wrapper hands it just the root's packages and their
-        -- deps instead, which starts several times faster in a third the RAM.
-        before_init = function(_, config)
-          local module_root = config.root_dir and vim.fs.root(config.root_dir, "go.mod")
-          if module_root and module_root ~= main_checkout and module_root ~= config.root_dir then
-            config.settings = vim.tbl_deep_extend("force", config.settings or {}, {
-              gopls = { env = { GOLIST_CACHE_SCOPE = config.root_dir } },
+      if not speedups then
+        vim.lsp.config("gopls", {
+          cmd = { "env", "GO111MODULE=off", "gopls", "-remote=auto" },
+          root_dir = helpers.service_root_dir_lsp,
+          filetypes = { "go" },
+        })
+      else
+        vim.lsp.config("gopls", {
+          -- GOPATH mode loads the whole monorepo about a minute faster than module
+          -- mode, but it only resolves imports correctly in the checkout that sits
+          -- at its $GOPATH/src path. In a worktree it would resolve
+          -- them to the main checkout, so worktrees use module mode.
+          cmd = function(dispatchers, config)
+            local socket = daemon_socket()
+            local cmd = { "env" }
+            if config.root_dir and vim.fs.root(config.root_dir, "go.mod") == main_checkout then
+              table.insert(cmd, "GO111MODULE=off")
+            end
+            if ensure_daemon(socket) then
+              vim.list_extend(cmd, { "GOPLSCACHE=" .. forwarder_cache, "gopls", "-remote=unix;" .. socket })
+            else
+              table.insert(cmd, "gopls")
+            end
+            return vim.lsp.rpc.start(cmd, dispatchers, {
+              cwd = config.cmd_cwd,
+              env = config.cmd_env,
+              detached = config.detached,
             })
-          end
-        end,
-      })
+          end,
+          root_dir = helpers.service_root_dir_lsp,
+          filetypes = { "go" },
+          -- gopls applies process-wide options such as maxFileCacheBytes only from
+          -- initializationOptions; under settings it ignores them.
+          init_options = {
+            -- a whole-repo index is ~1.6GB of cache content, over the
+            -- 1GB default; room for several checkouts' indexes at once
+            maxFileCacheBytes = 20 * 1000 * 1000 * 1000,
+          },
+          settings = {
+            gopls = {
+              -- module mode still lists the whole repo, but this limits
+              -- type-checking and diagnostics to packages under the root
+              expandWorkspaceToModule = false,
+            },
+          },
+          -- In module mode gopls lists the whole repo even when rooted at one
+          -- service. The go wrapper hands it just the root's packages and their
+          -- deps instead, which starts several times faster in a third the RAM.
+          before_init = function(_, config)
+            local module_root = config.root_dir and vim.fs.root(config.root_dir, "go.mod")
+            if module_root and module_root ~= main_checkout and module_root ~= config.root_dir then
+              config.settings = vim.tbl_deep_extend("force", config.settings or {}, {
+                gopls = { env = { GOLIST_CACHE_SCOPE = config.root_dir } },
+              })
+            end
+          end,
+        })
+      end
 
       -- vim.lsp.config("protols", {
       --   root_dir = helpers.service_root_dir_lsp,

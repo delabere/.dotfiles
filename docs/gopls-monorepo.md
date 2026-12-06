@@ -30,7 +30,7 @@ After the changes in this PR:
 ¹ Measured in module mode, which is what a worktree uses. The first start in
 a new worktree is cold; see [which mode to use](#lazy-vs-load-it-all).
 
-Four changes make the difference:
+Four changes make the difference. They're all on by default, and `GOPLS_SPEEDUPS=0 nvim` turns them off and gives the old setup back:
 
 1. Each checkout gets its own build mode. The main checkout keeps GOPATH mode,
    which is correct there and faster. Worktrees use module mode, the only mode
