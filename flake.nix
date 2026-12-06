@@ -78,13 +78,8 @@
           specialArgs = { inherit inputs; };
           modules = [
             home-manager.darwinModules.home-manager
+            ./darwin/common.nix
             {
-              # Touch ID for sudo; reattach (pam_reattach) makes it work inside
-              # tmux too, whose processes are detached from the login session
-              security.pam.services.sudo_local = {
-                touchIdAuth = true;
-                reattach = true;
-              };
               ids.gids.nixbld = 30000;
               system.stateVersion = 7;
               nix.settings.trusted-users = [ "root" "delabere" ];
@@ -226,6 +221,7 @@
           system = "aarch64-darwin";
           specialArgs = { inherit inputs; };
           modules = [
+            ./darwin/common.nix
             ./darwin/work.nix
             home-manager.darwinModules.home-manager
             {
