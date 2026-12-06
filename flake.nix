@@ -78,13 +78,8 @@
           specialArgs = { inherit inputs; };
           modules = [
             home-manager.darwinModules.home-manager
+            ./darwin/common.nix
             {
-              # Touch ID for sudo; reattach (pam_reattach) makes it work inside
-              # tmux too, whose processes are detached from the login session
-              security.pam.services.sudo_local = {
-                touchIdAuth = true;
-                reattach = true;
-              };
               ids.gids.nixbld = 30000;
               system.stateVersion = 7;
               nix.settings.trusted-users = [ "root" "delabere" ];
@@ -103,7 +98,7 @@
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
               home-manager.users.delabere = import ./users/delabere.nix;
-              home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+              home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
             }
             {
               # Trying herdr as the main multiplexer on the Mac only; brain and
@@ -134,7 +129,8 @@
               ];
 
               extraSpecialArgs = {
-                inherit inputs name brag;
+                inherit inputs brag;
+                profileName = name;
               };
             };
           homeConfigurations = {
@@ -172,7 +168,7 @@
                 home-manager.useGlobalPkgs = true;
                 home-manager.useUserPackages = true;
                 home-manager.users.delabere = import ./users/delabere.nix;
-                home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+                home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
               }
             ];
           };
@@ -195,7 +191,7 @@
                 home-manager.useGlobalPkgs = true;
                 home-manager.useUserPackages = true;
                 home-manager.users.delabere = import ./users/delabere.nix;
-                home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+                home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
               }
             ];
           };
@@ -218,5 +214,25 @@
             };
           }
         ];
+
+        # The work Mac (docs/nix-darwin-work-plan.md):
+        #   sudo darwin-rebuild switch --flake ~/.dotfiles#work
+        darwinConfigurations.work = darwin.lib.darwinSystem {
+          system = "aarch64-darwin";
+          specialArgs = { inherit inputs; };
+          modules = [
+            ./darwin/common.nix
+            ./darwin/work.nix
+            home-manager.darwinModules.home-manager
+            {
+              nixpkgs.config.allowUnfree = true;
+              nixpkgs.overlays = [ (import ./overlay.nix inputs) ];
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.users.jackrickards = import ./users/work.nix;
+              home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "work"; };
+            }
+          ];
+        };
       };
 }
