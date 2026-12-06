@@ -8,7 +8,7 @@
 
   nix.gc = {
     automatic = true;
-    frequency = "weekly";
+    dates = "weekly";
     options = "--delete-older-than 14d";
   };
 
@@ -22,7 +22,17 @@
     work = true;
   };
 
-  tools.herdr.enable = true;
+  tools.herdr = {
+    enable = true;
+    primary = true;
+    # work repos sit at ~/src/github.com/<org>/<repo>
+    projectRoots = [{ dir = "src"; depth = 3; }];
+  };
+
+  tools.iterm = {
+    enable = true;
+    overrides."Normal Font" = "RobotoMonoNFM 11";
+  };
 
   # use this for packages that haven't permanently made it into this config
   # if they have a more permanent place in the config then they should live
@@ -31,7 +41,6 @@
     # claude-code
     graphviz
     gotestsum
-    workmux
 
     # web
     nodejs_24
@@ -47,21 +56,6 @@
 
   programs = {
     zsh = {
-      initContent = lib.mkAfter ''
-        w() {
-          if [[ "$1" == "add" && -n "$2" && "$2" != origin/* ]]; then
-            local branch="$2"
-            shift 2
-            if git ls-remote --exit-code --heads origin "$branch" &>/dev/null; then
-              workmux add "origin/$branch" "$@"
-            else
-              workmux add "$branch" "$@"
-            fi
-          else
-            workmux "$@"
-          fi
-        }
-      '';
       envExtra = ''
         # work configuration
         [ -f $HOME/src/github.com/monzo/starter-pack/zshenv ] && source $HOME/src/github.com/monzo/starter-pack/zshenv

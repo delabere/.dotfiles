@@ -4,5 +4,6 @@
     ./shell/work.nix
     ./go.nix
     ./herdr.nix
+    ./iterm.nix
   ];
 }
