@@ -23,12 +23,12 @@ After the changes in this PR:
 | First start after a day's `git pull` | 93s / 155s | 29s / 160s (I'd expect about 20s to hover in a real checkout, see step 7) |
 | Restart in a worktree¹ | wrong results | 11–13s / 61–90s |
 | One service, main checkout | 1–3s / ~20s | unchanged |
-| One service, worktree¹ | wrong results | 2s / 20s |
+| One service, worktree¹ | wrong results | 1.4–2.2s / 20–25s |
 | References to a widely used proto type | baseline | the same in every configuration |
 | RAM with two whole-repo Neovims open | not measured, but I worried about 2 × 15GB | 16–19GB peak and 8–15GB settled, in total |
 
-¹ Measured in module mode, which is what a worktree uses. The first start in
-a new worktree is cold; see [which mode to use](#lazy-vs-load-it-all).
+¹ Measured in module mode, which is what a worktree uses. A whole-repo start
+in a new worktree is cold; see [which mode to use](#lazy-vs-load-it-all).
 
 Four changes make the difference. They're all on by default, and `GOPLS_SPEEDUPS=0 nvim` turns them off and gives the old setup back:
 
@@ -38,8 +38,8 @@ Four changes make the difference. They're all on by default, and `GOPLS_SPEEDUPS
 2. A wrapper around the `go` binary caches gopls's whole-repo `go list`. It
    replays the saved output for as long as every Go file's imports and the
    set of files stay the same. Function bodies don't affect `go list`, so most
-   starts skip the 60–175s listing. A session rooted at one service gets only
-   that service's packages and their dependencies.
+   starts skip the 60–175s listing. In module mode, a session rooted at one
+   service lists only that service, which takes about 2s and needs no cache.
 3. After a pull, the wrapper patches the saved output. It lists only the
    packages that changed and splices them in, which takes 1.5–7s against
    55–80s for a full listing. I checked the result against full listings over
@@ -111,7 +111,7 @@ still recommend it. GOPATH mode isn't going away: the Go team has committed to
 keeping it (golang/go#60915), and a proposal to change `GO111MODULE=auto` is on
 hold.
 
-I couldn't find a maintained fork. The closest thing is `sivchari/gopls-lazy`
+I couldn't find a maintained public fork. The closest thing is `sivchari/gopls-lazy`
 (June 2026), a proxy that widens gopls's scope as you open files. It's tuned
 for much smaller repos, and the worker it runs for whole-workspace queries
 would be very heavy on ours.
@@ -289,23 +289,25 @@ sessions.
 ### One service in module mode
 
 In module mode, the one-service query and the whole-repo query are the same
-command from the same directory, so one cache entry per checkout serves both.
-With a hit, a one-service start took 9s to hover instead of 164s. Most of
-those 9s were gopls digesting the whole repo's package list just to use one
-service's worth of it.
+command from the same directory, so the cache can serve both. With a hit, a
+one-service start took 9s to hover instead of 164s. Most of those 9s were
+gopls digesting the whole repo's package list just to use one service's worth
+of it.
 
-So for a session rooted below the module root, Neovim passes the root to the
-wrapper (through gopls's `env` setting), and the wrapper replays only the
-packages under it, their test variants and everything they import. That's the
-set a listing of `<root>/...` would print. For one service it cut the list
-from about 70,000 packages to 1,282, in 0.45s:
+A plain `go list -deps -test <root>/...` for one service takes under 2s and
+prints about 1,300 packages, so the cache isn't needed there at all. For a
+session rooted below the module root, Neovim passes the root to the wrapper
+through gopls's `env` setting. The wrapper then swaps `./...` in gopls's query
+for `<root>/...` and runs the real `go list`, skipping the cache:
 
-| One service, module mode, cache hit | Hover | Idle | Peak RSS | CPU |
+| One service, module mode | Hover | Idle | Peak RSS | CPU |
 |---|---|---|---|---|
-| whole listing replayed | 8.8–9.3s | 30s | 7.5–7.8GB | 68s |
-| only the service and its deps | 2.0–2.1s | 20s | 2.7–3.3GB | 13–15s |
+| whole listing replayed from the cache | 8.8–9.3s | 30s | 7.5–7.8GB | 68s |
+| only the service listed, no cache | 1.4–2.2s | 20–25s | 3.8–5.5GB | 18–27s |
 
-References within the service were the same in both.
+References within the service were the same in both. Since nothing is
+cached, a lazy start in a brand new worktree should be about as fast, with
+only gopls's own disk cache cold. I haven't timed that case.
 
 ## Step 5: limiting the goimports scan, which wasn't worth it
 
@@ -487,9 +489,9 @@ only when the work needs it.
 |---|---|---|
 | Start, main checkout | 1–3s (GOPATH mode) | 11–14s to respond, 55–72s to idle; 5–6s if the daemon is still running |
 | First start after a pull, main checkout | 1–3s | about 20s to respond, about 160s to idle |
-| Start, worktree | about 2s to respond, 20s to idle (module mode, cached `go list`) | 11–13s to respond, 61–90s to idle |
-| First start in a new worktree | about 3 minutes | 8–9 minutes of heavy CPU (501–514s cold in module mode), once per worktree |
-| RAM | about 3GB | 6–20GB; a second session in the same daemon adds little |
+| Start, worktree | 1.4–2.2s to respond, 20–25s to idle (module mode, only the service listed) | 11–13s to respond, 61–90s to idle |
+| First start in a new worktree | a few seconds (I haven't timed a cold one) | 8–9 minutes of heavy CPU (501–514s cold in module mode), once per worktree |
+| RAM | 3–5GB | 6–20GB; a second session in the same daemon adds little |
 | References and rename | within the service | across the repo |
 | Diagnostics | the service | every package in the repo |
 
@@ -503,10 +505,6 @@ library change would affect. I toggle back afterwards to get the RAM back.
 
 Two whole-repo sessions at once are fine with the shared daemon, at 16–19GB
 peak in total. Three cold loads at once would be pushing it on 36GB.
-
-In a worktree it's worth loading everything once early on. In module mode both
-modes share one cache entry, so a single whole-repo session also makes that
-worktree's lazy starts fast.
 
 ## Known gaps and what's next
 
@@ -527,6 +525,10 @@ affect the next start. If a result ever looks wrong, `rm -rf
 I haven't checked module-mode patching against history the way I did for
 GOPATH mode, though the scenario tests do run in module mode. Any change to
 `go.mod`, `go.sum` or `vendor/modules.txt` makes it list everything.
+
+The one-service rewrite relies on gopls asking for `./...`. If a later gopls
+phrases its query differently, the wrapper passes it through unchanged, so a
+lazy worktree session would be slow again but still correct.
 
 An agent has reviewed the code, but no person has yet.
 

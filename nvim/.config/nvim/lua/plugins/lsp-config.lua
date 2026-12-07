@@ -142,13 +142,13 @@ return {
             },
           },
           -- In module mode gopls lists the whole repo even when rooted at one
-          -- service. The go wrapper hands it just the root's packages and their
-          -- deps instead, which starts several times faster in a third the RAM.
+          -- service. GOLIST_SCOPE makes the go wrapper list just the root, so
+          -- gopls starts in seconds rather than minutes.
           before_init = function(_, config)
             local module_root = config.root_dir and vim.fs.root(config.root_dir, "go.mod")
             if module_root and module_root ~= main_checkout and module_root ~= config.root_dir then
               config.settings = vim.tbl_deep_extend("force", config.settings or {}, {
-                gopls = { env = { GOLIST_CACHE_SCOPE = config.root_dir } },
+                gopls = { env = { GOLIST_SCOPE = config.root_dir } },
               })
             end
           end,

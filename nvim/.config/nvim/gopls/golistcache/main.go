@@ -14,10 +14,6 @@
 // Gitignored files are not checked, so adding, changing or removing them
 // isn't noticed.
 //
-// With GOLIST_CACHE_SCOPE set to a directory, only the packages under it,
-// their test variants and their deps are replayed, as a listing of dir/...
-// would print them, except that packages outside dir keep DepOnly false.
-//
 // It is run by the `go` wrapper in ../bin, only for `go list -deps ... dir/...`
 // invoked from the root of a git checkout.
 package main
@@ -733,62 +729,7 @@ func filesExist(files []string) bool {
 
 func replay(stdout, stderr io.Reader) {
 	io.Copy(os.Stderr, stderr)
-	scope := os.Getenv("GOLIST_CACHE_SCOPE")
-	if scope == "" {
-		io.Copy(os.Stdout, stdout)
-		return
-	}
-	t := time.Now()
-	n, err := writeScoped(os.Stdout, stdout, scope)
-	if err != nil {
-		logf("scoping failed: %v", err)
-		return
-	}
-	logf("scoped to %s: %d packages in %.2fs", scope, n, time.Since(t).Seconds())
-}
-
-// writeScoped writes the packages in a listing that a listing of scope/...
-// would hold: those in scope, their test variants, and everything they import.
-func writeScoped(w io.Writer, r io.Reader, scope string) (int, error) {
-	entries, err := decodeList(r)
-	if err != nil {
-		return 0, err
-	}
-	byPath := make(map[string]*listEntry, len(entries))
-	var queue []string
-	for _, e := range entries {
-		byPath[e.ImportPath] = e
-		if e.ImportPath == "builtin" || !e.DepOnly && (e.Dir == scope || strings.HasPrefix(e.Dir, scope+"/")) {
-			queue = append(queue, e.ImportPath)
-		}
-	}
-	seen := make(map[string]bool, len(queue))
-	for _, p := range queue {
-		seen[p] = true
-	}
-	for len(queue) > 0 {
-		e := byPath[queue[0]]
-		queue = queue[1:]
-		if e == nil {
-			continue
-		}
-		for _, imp := range e.Imports {
-			if !seen[imp] {
-				seen[imp] = true
-				queue = append(queue, imp)
-			}
-		}
-	}
-	bw := bufio.NewWriterSize(w, 1<<20)
-	n := 0
-	for _, e := range entries {
-		if seen[e.ImportPath] {
-			bw.Write(e.raw)
-			bw.WriteByte('\n')
-			n++
-		}
-	}
-	return n, bw.Flush()
+	io.Copy(os.Stdout, stdout)
 }
 
 func replayDir(dir string) error {
