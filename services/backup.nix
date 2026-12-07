@@ -1,5 +1,5 @@
 { config, pkgs, lib, ... }:
-# Nightly restic backups of brain's service state (not Plex, Tdarr, Jellyfin or Terminus).
+# Nightly restic backups of brain's service state (not Plex, Tdarr, Jellyfin, Terminus or Vellum).
 #   local:   /mnt/external/restic/brain
 #   offsite: Google Drive via rclone
 # Restore steps: docs/restore-brain.md
@@ -46,6 +46,8 @@ let
       "/var/lib/hermes/.gc-root"
       # Terminus (TRMNL server): not backed up at all
       "${vols}/terminus_*"
+      # Vellum (switched off for Hermes, Nov 2026): volumes kept on disk, not backed up
+      "${vols}/vellum-*"
       # sockets and IPC, meaningless after restore
       "${vols}/*-ipc"
       "${vols}/*-socket"
@@ -53,6 +55,7 @@ let
       "/data/.state/plex"
       "/data/.state/tdarr"
       "/data/.state/nixarr/jellyfin"
+      "/data/.state/nixarr/radarr/MediaCover"   # posters, re-fetched by Radarr
       # logs
       "*.log"
     ];
