@@ -33,6 +33,19 @@ is_workspace_list() {
   ((deps && wild))
 }
 
+# In module mode gopls lists the whole module even when rooted at one service.
+# GOLIST_SCOPE (set by the nvim config) narrows that listing to the service.
+if [[ -n "${GOLIST_SCOPE:-}" && "${1:-}" == list ]]; then
+  args=()
+  for a in "$@"; do
+    case "$a" in
+      ./... | "$PWD/..." | "$(pwd -P)/...") args+=("$GOLIST_SCOPE/...") ;;
+      *) args+=("$a") ;;
+    esac
+  done
+  exec "$real_go" "${args[@]}"
+fi
+
 if ! is_workspace_list "$@" || [[ "$(pwd -P)" != "$(git rev-parse --show-toplevel 2>/dev/null)" ]]; then
   exec "$real_go" "$@"
 fi

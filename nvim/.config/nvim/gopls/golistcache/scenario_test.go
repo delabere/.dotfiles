@@ -481,6 +481,8 @@ func TestHEADMovedDuringListing(t *testing.T) {
 }
 
 func TestScope(t *testing.T) {
+	// With GOLIST_SCOPE, the wrapper lists just that directory instead of the
+	// whole module, and leaves the cache alone.
 	r := newRepo(t, false, map[string]string{
 		"svc/a/a.go":      "package a\n\nimport \"example.com/t/lib\"\n\nvar _ = lib.L\n",
 		"svc/a/a_test.go": "package a\n\nimport (\n\t\"testing\"\n\n\t\"example.com/t/testlib\"\n)\n\nfunc TestA(t *testing.T) { testlib.T() }\n",
@@ -488,11 +490,9 @@ func TestScope(t *testing.T) {
 		"testlib/t.go":    "package testlib\n\nfunc T() {}\n",
 		"other/o.go":      "package other\n\nimport _ \"strings\"\n",
 	})
-	r.expect("first run", "miss")
-
 	scope := filepath.Join(r.dir, "svc")
 	w := *r
-	w.env = append(append([]string{}, r.env...), "GOLIST_CACHE_SCOPE="+scope)
+	w.env = append(append([]string{}, r.env...), "GOLIST_SCOPE="+scope)
 	got, _ := w.list(r.wrapGo, r.dir)
 
 	args := append(append([]string{}, goplsFlags...), scope+"/...", "builtin")
@@ -503,28 +503,10 @@ func TestScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Outside the scope, the full listing's packages aren't dependency-only.
-	if diff := comparePackages(withoutDepOnly(got), withoutDepOnly(want)); diff != "" {
-		t.Errorf("scoped replay differs from go list %s/...:\n%s", scope, diff)
+	if diff := comparePackages(got, want); diff != "" {
+		t.Errorf("scoped listing differs from go list %s/...:\n%s", scope, diff)
 	}
-	if bytes.Contains(got, []byte(`"example.com/t/other"`)) {
-		t.Errorf("scoped replay includes a package outside the scope that nothing in it imports")
+	if log, _ := os.ReadFile(r.log); len(log) > 0 {
+		t.Errorf("scoped listing used the cache:\n%s", log)
 	}
-}
-
-func withoutDepOnly(listing []byte) []byte {
-	entries, err := decodeList(bytes.NewReader(listing))
-	if err != nil {
-		return listing
-	}
-	var out bytes.Buffer
-	for _, e := range entries {
-		var p map[string]any
-		json.Unmarshal(e.raw, &p)
-		delete(p, "DepOnly")
-		line, _ := json.Marshal(p)
-		out.Write(line)
-		out.WriteByte('\n')
-	}
-	return out.Bytes()
 }
