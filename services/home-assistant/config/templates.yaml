@@ -117,12 +117,17 @@
   - name: Photo frame stale
     unique_id: photo_frame_stale
     device_class: problem
-    # On if no check-in for 24 h. Seen resets after a photoframe restart, so the automation
-    # waits 6 h before alerting; it is also on while the photoframe server is down.
+    # On once the frame has missed check-ins for about 2 h in the daytime. It checks in every
+    # 30 min except 23:00-07:00, so 09:00-23:00 a check-in over 50 min old (30 min + the 15 min
+    # REST poll + clock drift) means it's missing one; delay_on makes that ~2 h. Catches a frame
+    # stuck awake (Wi-Fi on, flat in ~2 days) on the first day, not after 24 h. Seen is empty
+    # after a photoframe restart; the frame checks in again well within delay_on. Also on while
+    # the photoframe server is down.
     state: >-
       {% set s = state_attr('sensor.photo_frame_status','Seen') %}
-      {% set t = as_datetime(s | string, none) if s else none %}
-      {{ t is none or (s | string).startswith('0001-') or (t | as_local) < now() - timedelta(hours=24) }}
+      {% set t = as_datetime(s | string, none) if s and not (s | string).startswith('0001-') else none %}
+      {{ 9 <= now().hour < 23 and (t is none or (t | as_local) < now() - timedelta(minutes=50)) }}
+    delay_on: '01:10:00'
 
 # The TRMNL (reTerminal E1001, Terminus device 1): battery % for the Home page graph.
 # Its voltage wobbles by 0.01 V between check-ins (3.99/4.00 V), and Terminus's own % has a 7-point
