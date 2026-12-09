@@ -8,7 +8,7 @@
 #   2. hermes-deploy-prepare (root) checks the commit sits on top of GitHub's
 #      master, test-builds it, and writes the change summary, the patch and
 #      every stage of the deploy to the outbox (/var/lib/wand-deploy) for the
-#      wand hub, which shows them in the Wand app. Nothing goes to Telegram:
+#      wand hub, which shows them in the Wand app. Nothing goes to chat apps:
 #      Jack approves in the app.
 #   3. Jack taps Deploy in the app; the hub writes the commit to the outbox's
 #      approve file. hermes-deploy-approve (root) checks it's the waiting

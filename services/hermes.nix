@@ -2,8 +2,7 @@
 
 # Hermes Agent (https://github.com/NousResearch/hermes-agent) - "Brian", Jack's
 # assistant. Jack talks to him from the wand app and the stick, through the API
-# server (wand-hub is its one client); Telegram is switched off below. The
-# module comes from the hermes-agent
+# server (wand-hub is its one client). The module comes from the hermes-agent
 # flake input (pinned to a release tag in flake.nix: Nix support upstream is
 # "best effort", so upgrade by bumping the tag deliberately).
 #
@@ -16,10 +15,8 @@
 # Secrets (secrets/hermes-env.age, edit with `agenix -e hermes-env.age` from
 # secrets/):
 #   OPENROUTER_API_KEY=...
-#   TELEGRAM_BOT_TOKEN=...
-#   TELEGRAM_ALLOWED_USERS=<your numeric Telegram user id>
-#
-# Telegram uses long polling, so no domain, Caddy vhost or open port is needed.
+#   API_SERVER_KEY=...
+#   (plus the other tokens the MCP servers and Claude Code below read)
 #
 # CLI on brain (shares state with the service):
 #   sudo -u hermes hermes ...        e.g. `hermes mcp login notion`
@@ -65,14 +62,6 @@ let
     '';
   };
 
-  # Stickers, message effects and dice for Brian's personality skill.
-  telegramFx = pkgs.writeShellApplication {
-    name = "telegram-fx";
-    runtimeInputs = [ pkgs.curl pkgs.jq pkgs.gnugrep pkgs.coreutils ];
-    text = ''
-      STICKER_DIR=${./hermes/mascot/stickers}
-    '' + builtins.readFile ./hermes/telegram-fx.sh;
-  };
 in
 {
   systemd.tmpfiles.rules = [ "d /var/lib/hermes/ms365 0700 hermes hermes -" ];
@@ -83,7 +72,7 @@ in
   };
 
   # The wand's speech-to-text: Hermes's dashboard serves /api/audio/transcribe,
-  # which runs the same Whisper setup (`stt` below) as Telegram voice notes.
+  # which runs the same Whisper setup (`stt` below).
   # Loopback only and never proxied; wand-hub authenticates with this fixed
   # session token (also in the wand repo's hub-env.age).
   age.secrets.wand-dashboard-token = {
@@ -129,8 +118,7 @@ in
   };
 
   # The gateway reads config.yaml once, at startup. A deploy that changes the
-  # settings would otherwise sit unused until something restarted it by hand
-  # (that's how a "Telegram off" change can look like it did nothing), so
+  # settings would otherwise sit unused until something restarted it by hand, so
   # restart it whenever the generated config changes.
   systemd.services.hermes-agent.restartTriggers = [ "/var/lib/hermes/.hermes/config.yaml" ];
 
@@ -138,10 +126,6 @@ in
     enable = true;
     addToSystemPackages = true;
     environmentFiles = [ config.age.secrets.hermes-env.path ];
-    # Only used when Telegram is switched back on (platforms.telegram.enabled
-    # below): the gateway's home channel. (`/sethome` writes this to .env,
-    # which activation rewrites.)
-    environment.TELEGRAM_HOME_CHANNEL = "6212723587";
     # The wand (~/src/wand) talks to Brian through the API server, on loopback
     # only; wand-hub is its one client. API_SERVER_KEY is in hermes-env.age
     # (and the wand repo's hub-env.age).
@@ -168,7 +152,7 @@ in
     # claude: the bundled claude-code skill delegates coding jobs to Claude
     # Code, signed in with Jack's subscription (CLAUDE_CODE_OAUTH_TOKEN, a
     # 1-year `claude setup-token` token in hermes-env.age; renew by Nov 2027).
-    extraPackages = [ pkgs.gws hermesPython pkgs.claude-code pkgs.git ms365Mcp openrouterSpend telegramFx ];
+    extraPackages = [ pkgs.gws hermesPython pkgs.claude-code pkgs.git ms365Mcp openrouterSpend ];
 
     # Official vendor-hosted MCP servers (OAuth with dynamic client
     # registration; tokens land in .hermes/mcp-tokens/, which restic covers).
@@ -223,7 +207,7 @@ in
     };
 
     settings = {
-      # One OpenRouter balance for every model; switch from Telegram with /model.
+      # One OpenRouter balance for every model; switch with /model.
       model = {
         provider = "openrouter";
         # DeepSeek V4.1 Flash: accurate in our side-by-side tests (Nov 2026) at
@@ -311,31 +295,18 @@ in
         local.unload_after_idle_seconds = 600;
       };
 
-      # Telegram is switched off: Jack talks to Brian in the wand app, and the
-      # hub already brings every scheduled run and alert into it, so the bot
-      # was only a duplicate. The credentials stay in .env and the settings
-      # below stay here, so turning it back on is this one line (an explicit
-      # `enabled: false` beats credentials found in the environment).
+      # Telegram is gone: Jack talks to Brian in the wand app. The bot token is
+      # still in hermes-env.age, and an explicit `enabled: false` beats
+      # credentials found in the environment, so this stays until the
+      # TELEGRAM_* lines are removed from that secret.
       platforms.telegram.enabled = false;
 
-      # Telegram: stream replies as they're written, 👀/✅/❌ reactions while
-      # working, and keep the model's reasoning out of the chat. (Kept for
-      # when Telegram is switched back on.)
+      # Stream replies as they're written; keep the model's reasoning out.
       streaming.enabled = true;
-      telegram.reactions = true;
-      display = {
-        show_reasoning = false;
-        # On Telegram, just the answer: no "🔧 tool…" progress bubbles or
-        # "let me check…" interim messages (the 👀 reaction shows it's working).
-        platforms.telegram = {
-          show_reasoning = false;
-          tool_progress = "off";
-          interim_assistant_messages = false;
-        };
-      };
+      display.show_reasoning = false;
 
       # Cost is driven by how much chat history rides along on every call (the
-      # fixed prompt is only ~13.5k tokens). Keep the long Telegram chat small:
+      # fixed prompt is only ~13.5k tokens). Keep the long chat small:
       # - compact (summarise) at 150k tokens instead of near the 1M window
       #   (cheap on DeepSeek; 50k compacted mid-task too often),
       # - drop bulky old tool output (emails, HA dumps) past 100k, no LLM needed,

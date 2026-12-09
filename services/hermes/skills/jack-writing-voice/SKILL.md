@@ -22,7 +22,7 @@ however polished it looks.
 
 **Scope — this is for writing in his name only.** It governs anything drafted
 on his behalf or in his voice: emails, replies, messages, posts, notes. It does
-NOT govern how you talk to Jack directly in Telegram — those replies stay brief
+NOT govern how you talk to Jack directly in chat — those replies stay brief
 and to the point, as always. Don't adopt his long sentences or spaced hyphens
 when answering him.
 
@@ -33,7 +33,7 @@ when answering him.
 - Reviewing or editing a draft that carries his name.
 - Any request to "write this as me" / "send this from me".
 
-Not for: things you write as Brian in Telegram chat (that's `personality`), or
+Not for: things you write as Brian in chat (that's SOUL.md), or
 internal notes no one else will read.
 
 ## The voice
