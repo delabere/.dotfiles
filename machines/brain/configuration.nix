@@ -134,6 +134,10 @@
     settings.PermitRootLogin = "yes";
   };
 
+  # mosh for phone SSH clients (e.g. Moshi): survives wifi/mobile switches and
+  # sleep. Reached over Tailscale; the UDP range is open as the firewall is off.
+  programs.mosh.enable = true;
+
   # Copy of https://github.com/delabere.keys (it was hash-pinned before, so
   # this is the same content). Reading a local file avoids fetching it during
   # evaluation, which forced an x86_64-linux build before a deploy from the Mac

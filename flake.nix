@@ -193,6 +193,11 @@
                 home-manager.users.delabere = import ./users/delabere.nix;
                 home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
               }
+              {
+                # herdr for phone access: SSH in over Tailscale and run `herdr`
+                # (see docs/herdr-brain.md). tmux stays the default here.
+                home-manager.users.delabere.tools.herdr.enable = true;
+              }
             ];
           };
 
