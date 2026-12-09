@@ -930,7 +930,7 @@
   mode: single
 - id: eink_display_battery
   alias: E-ink display needs charging
-  description: 'Messages Jack on Telegram as Brian when the photo frame or a TRMNL is under 20 % or has not checked in for 24 h (says which, with the last battery reading). Checked hourly from 08:00 to 21:00 and at most once a day (last_triggered only moves when the message is sent), so it reminds daily until charged instead of firing on every 19/20 % wobble.'
+  description: 'Messages Jack in the Wand app as Brian when the photo frame or a TRMNL is under 20 % or has not checked in for 24 h (says which, with the last battery reading). Checked hourly from 08:00 to 21:00 and at most once a day (last_triggered only moves when the message is sent), so it reminds daily until charged instead of firing on every 19/20 % wobble.'
   triggers:
   - trigger: time_pattern
     minutes: 5

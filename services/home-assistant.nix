@@ -267,7 +267,7 @@ in
       recorder.exclude.entities = [ "sensor.car_charge_forecast" ];
       # Ookla's official CLI. HA's speedtestdotnet integration (speedtest-cli) read under half the
       # real speed (113 vs 273 Mbit/s side by side) and also tested at every HA start-up.
-      # Message Jack on Telegram as Brian: action shell_command.tell_brian, data message_b64:
+      # Message Jack in the Wand app as Brian: action shell_command.tell_brian, data message_b64:
       # "{{ msg | base64_encode }}" (see tellBrian above).
       shell_command.tell_brian = "${tellBrian} {{ message_b64 }}";
       shell_command.speedtest = "${pkgs.ookla-speedtest}/bin/speedtest --accept-license --accept-gdpr --format=json";
@@ -339,13 +339,13 @@ in
   # HA's unit is sandboxed (read-only /var/lib); let it write the Brian spool.
   systemd.services.home-assistant.serviceConfig.ReadWritePaths = [ brianSpool ];
 
-  # Sends what HA spools for Brian's Telegram chat (see tellBrian/brianSend above).
+  # Sends what HA spools to the Wand app (see tellBrian/brianSend above).
   systemd.paths.ha-to-brian = {
     wantedBy = [ "paths.target" ];
     pathConfig.PathExistsGlob = "${brianSpool}/*.msg";
   };
   systemd.services.ha-to-brian = {
-    description = "Send Home Assistant messages to Jack via Brian's Telegram bot";
+    description = "Send Home Assistant messages to Jack in the Wand app";
     after = [ "network-online.target" ];
     serviceConfig = { Type = "oneshot"; ExecStart = brianSend; };
   };

@@ -71,7 +71,7 @@ journalctl -u restic-backups-local -e         # last run's log
    sudo chown hermes:hermes /var/lib/hermes/.hermes/state.db
    sudo systemctl start docker hermes-agent
    ```
-   Hermes comes back with the same Telegram bot, memory, scheduled jobs and logins. If the
+   Hermes comes back with the same memory, scheduled jobs and logins. If the
    Home Assistant token was revoked, make a new one and update `secrets/hermes-env.age`.
 7. **Start Home Assistant**: `sudo systemctl start home-assistant`. Logins, pairings, dashboards
    and automations come back as they were.
