@@ -198,12 +198,35 @@
                 # (see docs/herdr-brain.md). tmux stays the default here.
                 home-manager.users.delabere.tools.herdr.enable = true;
               }
-              ({ pkgs, ... }: {
-                # The phone app looks for herdr where its own installer puts it
-                # (~/.local/bin), not on the Nix profile's PATH.
-                home-manager.users.delabere.home.file.".local/bin/herdr".source =
-                  "${pkgs.herdr}/bin/herdr";
-              })
+              ({ pkgs, ... }:
+                let
+                  # The herdr phone app runs `herdr-core connect` over SSH. Its
+                  # backend is a separate program from the herdr TUI (own
+                  # terminals, not the TUI's workspaces). nixpkgs is behind, so
+                  # this is the static upstream 0.1.23 build. To bump: take url
+                  # and sha256 from https://releases.herdr.dev/core/latest.json
+                  herdr-core = pkgs.stdenvNoCC.mkDerivation {
+                    pname = "herdr-core";
+                    version = "0.1.23";
+                    src = pkgs.fetchurl {
+                      url = "https://releases.herdr.dev/core/0.1.23/herdr-core-linux-x86_64.tar.gz";
+                      sha256 = "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d";
+                    };
+                    sourceRoot = ".";
+                    dontFixup = true;
+                    installPhase = ''
+                      install -Dm755 herdr-core $out/bin/herdr-core
+                      ln -s herdr-core $out/bin/hc
+                    '';
+                  };
+                in
+                {
+                  # The app falls back to ~/.local/bin/herdr-core, since a
+                  # non-interactive SSH session has no Nix profile on its PATH.
+                  home-manager.users.delabere.home.packages = [ herdr-core ];
+                  home-manager.users.delabere.home.file.".local/bin/herdr-core".source =
+                    "${herdr-core}/bin/herdr-core";
+                })
             ];
           };
 
