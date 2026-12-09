@@ -12,8 +12,9 @@ pairings, history, service data) is in the nightly restic backups.
 | HA logins & pairings (Octopus, Tado, HomeKit, Shelly, phones…), history, logs | backups: `/data/.state/home-assistant` |
 | Hermes config, personality (`SOUL.md`), MCP servers | `services/hermes.nix`, `services/hermes/` |
 | Hermes memory, skills, cron jobs, chat history, OAuth logins (Google, Notion, Todoist) | backups: `/var/lib/hermes` |
-| Vellum, n8n, MinusPod, *arr configs, Tailscale identity | backups |
+| n8n, MinusPod, *arr configs (not Radarr's posters), Tailscale identity | backups |
 | Plex, Tdarr, Jellyfin, Terminus | **not backed up**: set up fresh and rescan libraries after a restore |
+| Vellum (switched off Nov 2026) | **not backed up** since Dec 2026; its Docker volumes stay on brain, and backups up to 7 Dec 2026 still hold them |
 | Secrets (Tailscale key, backup password, rclone config…) | `secrets/*.age` (agenix) |
 
 ## Backups

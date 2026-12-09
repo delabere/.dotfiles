@@ -11,8 +11,9 @@ let
     gopls
   ];
 
+  # No go here: Monzo's Munki installs and updates /usr/local/go, so work
+  # builds use the same Go as Monzo's tooling and CI.
   go_work_pkgs = with pkgs; [
-    go_1_26
     gotest
     # goprotomocker
     gopls

@@ -930,7 +930,7 @@
   mode: single
 - id: eink_display_battery
   alias: E-ink display needs charging
-  description: 'Messages Jack in the Wand app as Brian when the photo frame or a TRMNL is under 20 % or has not checked in for 24 h (says which, with the last battery reading). Checked hourly from 08:00 to 21:00 and at most once a day (last_triggered only moves when the message is sent), so it reminds daily until charged instead of firing on every 19/20 % wobble.'
+  description: 'Messages Jack in the Wand app as Brian when the photo frame or a TRMNL is under 20 % or has stopped checking in (photo frame: ~2 h of missed daytime check-ins; TRMNL: 24 h) (says which, with the last battery reading). Checked hourly from 08:00 to 21:00 and at most once a day (last_triggered only moves when the message is sent), so it reminds daily until charged instead of firing on every 19/20 % wobble.'
   triggers:
   - trigger: time_pattern
     minutes: 5
@@ -941,8 +941,8 @@
       {%- set out = [] -%}
       {%- if is_state('binary_sensor.photo_frame_stale', 'on') -%}
         {%- set seen = state_attr('sensor.photo_frame_status','Seen') -%}
-        {%- set when = (as_datetime(seen | string, none) | as_local).strftime('%a %H:%M') if seen and not (seen | string).startswith('0001-') else 'over a day ago' -%}
-        {%- set out = out + ["Photo frame hasn't checked in since " ~ when ~ " (battery was " ~ states('sensor.photo_frame_battery') ~ "%). Flat, stuck awake or off Wi-Fi?"] -%}
+        {%- set when = (as_datetime(seen | string, none) | as_local).strftime('%a %H:%M') if seen and not (seen | string).startswith('0001-') else 'a while (photoframe server restarted or down?)' -%}
+        {%- set out = out + ["Photo frame hasn't checked in since " ~ when ~ " (battery was " ~ states('sensor.photo_frame_battery') ~ "%). If its LED is on it's stuck awake: press green. Otherwise flat or off Wi-Fi?"] -%}
       {%- elif states('sensor.photo_frame_battery') | float(100) < 20 -%}
         {%- set out = out + ['Photo frame ' ~ states('sensor.photo_frame_battery') ~ '% (' ~ state_attr('sensor.photo_frame_battery', 'voltage') ~ ' V)'] -%}
       {%- endif -%}

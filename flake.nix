@@ -78,13 +78,8 @@
           specialArgs = { inherit inputs; };
           modules = [
             home-manager.darwinModules.home-manager
+            ./darwin/common.nix
             {
-              # Touch ID for sudo; reattach (pam_reattach) makes it work inside
-              # tmux too, whose processes are detached from the login session
-              security.pam.services.sudo_local = {
-                touchIdAuth = true;
-                reattach = true;
-              };
               ids.gids.nixbld = 30000;
               system.stateVersion = 7;
               nix.settings.trusted-users = [ "root" "delabere" ];
@@ -103,7 +98,7 @@
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
               home-manager.users.delabere = import ./users/delabere.nix;
-              home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+              home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
             }
             {
               # Trying herdr as the main multiplexer on the Mac only; brain and
@@ -134,7 +129,8 @@
               ];
 
               extraSpecialArgs = {
-                inherit inputs name brag;
+                inherit inputs brag;
+                profileName = name;
               };
             };
           homeConfigurations = {
@@ -172,7 +168,7 @@
                 home-manager.useGlobalPkgs = true;
                 home-manager.useUserPackages = true;
                 home-manager.users.delabere = import ./users/delabere.nix;
-                home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+                home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
               }
             ];
           };
@@ -195,8 +191,42 @@
                 home-manager.useGlobalPkgs = true;
                 home-manager.useUserPackages = true;
                 home-manager.users.delabere = import ./users/delabere.nix;
-                home-manager.extraSpecialArgs = { inherit inputs brag; name = "delabere"; };
+                home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "delabere"; };
               }
+              {
+                # herdr for phone access: SSH in over Tailscale and run `herdr`
+                # (see docs/herdr-brain.md). tmux stays the default here.
+                home-manager.users.delabere.tools.herdr.enable = true;
+              }
+              ({ pkgs, ... }:
+                let
+                  # The herdr phone app runs `herdr-core connect` over SSH. Its
+                  # backend is a separate program from the herdr TUI (own
+                  # terminals, not the TUI's workspaces). nixpkgs is behind, so
+                  # this is the static upstream 0.1.23 build. To bump: take url
+                  # and sha256 from https://releases.herdr.dev/core/latest.json
+                  herdr-core = pkgs.stdenvNoCC.mkDerivation {
+                    pname = "herdr-core";
+                    version = "0.1.23";
+                    src = pkgs.fetchurl {
+                      url = "https://releases.herdr.dev/core/0.1.23/herdr-core-linux-x86_64.tar.gz";
+                      sha256 = "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d";
+                    };
+                    sourceRoot = ".";
+                    dontFixup = true;
+                    installPhase = ''
+                      install -Dm755 herdr-core $out/bin/herdr-core
+                      ln -s herdr-core $out/bin/hc
+                    '';
+                  };
+                in
+                {
+                  # The app falls back to ~/.local/bin/herdr-core, since a
+                  # non-interactive SSH session has no Nix profile on its PATH.
+                  home-manager.users.delabere.home.packages = [ herdr-core ];
+                  home-manager.users.delabere.home.file.".local/bin/herdr-core".source =
+                    "${herdr-core}/bin/herdr-core";
+                })
             ];
           };
 
@@ -218,5 +248,25 @@
             };
           }
         ];
+
+        # The work Mac (docs/nix-darwin-work-plan.md):
+        #   sudo darwin-rebuild switch --flake ~/.dotfiles#work
+        darwinConfigurations.work = darwin.lib.darwinSystem {
+          system = "aarch64-darwin";
+          specialArgs = { inherit inputs; };
+          modules = [
+            ./darwin/common.nix
+            ./darwin/work.nix
+            home-manager.darwinModules.home-manager
+            {
+              nixpkgs.config.allowUnfree = true;
+              nixpkgs.overlays = [ (import ./overlay.nix inputs) ];
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.users.jackrickards = import ./users/work.nix;
+              home-manager.extraSpecialArgs = { inherit inputs brag; profileName = "work"; };
+            }
+          ];
+        };
       };
 }

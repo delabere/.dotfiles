@@ -1,7 +1,12 @@
 # herdr trial (Mac) — and how to go back to tmux
 
-Started 2026-12-04. herdr replaces tmux as the main multiplexer **on the Mac only**.
-brain and the `work` home config are untouched and still use tmux.
+Started 2026-12-04. herdr replaces tmux as the main multiplexer on the Mac.
+Since 2026-12-06 the `work` home config does the same (`tools.herdr.primary` in
+`users/work.nix`; workmux is gone too). brain still uses tmux.
+
+iTerm's default profile now comes from Nix (`users/modules/iterm.nix`): a dynamic
+profile whose "Send text at start" follows `tools.herdr.primary`. The manual iTerm
+step below only applies to the old hand-made profile.
 
 ## What changed
 
