@@ -198,6 +198,12 @@
                 # (see docs/herdr-brain.md). tmux stays the default here.
                 home-manager.users.delabere.tools.herdr.enable = true;
               }
+              ({ pkgs, ... }: {
+                # The phone app looks for herdr where its own installer puts it
+                # (~/.local/bin), not on the Nix profile's PATH.
+                home-manager.users.delabere.home.file.".local/bin/herdr".source =
+                  "${pkgs.herdr}/bin/herdr";
+              })
             ];
           };
 
