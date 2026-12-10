@@ -164,3 +164,20 @@
         {{ (v if prev is none or (v - prev | float(v)) | abs > 0.1 else prev | float(v) * 0.9 + v * 0.1) | round(4) }}
       last_seen: >-
         {{ ((state_attr('sensor.terminus_devices','devices') or []) | selectattr('id','eq',1) | first | default({})).synced_at | default(none) }}
+
+# The Christmas tree plug (switch.porik) as a light, so Google's "turn on all the lights"
+# treats it as one (Google skips switches). The plug stays the source of truth; scenes and
+# the dashboard keep using switch.porik. Expose light.christmas_tree to Google in HA Cloud /
+# Google Home (new entities aren't exposed automatically).
+- light:
+  - name: Christmas tree
+    unique_id: christmas_tree_light
+    state: "{{ is_state('switch.porik', 'on') }}"
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.porik
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.porik
